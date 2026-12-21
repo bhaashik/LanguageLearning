@@ -43,3 +43,14 @@ These are teaching transcriptions, not a claim of native-speaker validation. Reg
 - [Google's Gemini TTS voice documentation](https://docs.cloud.google.com/text-to-speech/docs/gemini-tts) identifies Charon as male and Kore as female. These are synthetic voices, not human recordings.
 
 The written course is included in the service-worker cache. Audio generated on a device is saved separately in IndexedDB; it is never uploaded to the repository automatically.
+
+## Recordings in other sections
+
+In either language, expand **Listen & save recordings** near the top of Writing system, Sounds, Words & phrases, Grammar, or Useful constructions. Open the numbered list to check the order or listen to one entry. The range covers the full list by default. Each list remembers your last range on this device.
+
+- Writing system includes all letters and signs. The Syllables tab lists forms for the selected base. English voices read the Roman guides, so check isolated sounds with a fluent speaker.
+- Sounds follows the contrast examples in order.
+- Words & phrases includes all entries even when a search or category is active.
+- Grammar uses the example sentences. Useful constructions offers both the complete list and the examples within each unit.
+
+Choose **Generate & save range**, then **Download range WAV** for one recording with both voices in the learning language followed by both English voices for each entry. Use **Export recordings ZIP** for separate clips. If a download exceeds 100 MB, choose a shorter range. Device voices support playback only.

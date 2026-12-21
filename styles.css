@@ -71,3 +71,4 @@ html[data-native] .toast{bottom:calc(22px + env(safe-area-inset-bottom,0px))}htm
 .number-ipa{font-family:'DejaVu Sans','Arial',sans-serif}.numbers-device[hidden],.numbers-service[hidden]{display:none}
 #numbers-status{font-weight:600}#numbers-settings-status,#numbers-saved{font-size:.88rem}
 #numbers-section>.page-heading{display:block}#numbers-section>.page-heading>.text-button{margin-top:1rem}
+.range-index ol{max-height:20rem;overflow:auto;padding-inline-start:3rem}.range-index li{padding:.4rem;border-bottom:1px solid var(--line)}.range-index .text-button{margin-inline-start:.6rem}

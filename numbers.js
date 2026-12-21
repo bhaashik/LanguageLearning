@@ -59,22 +59,37 @@ export function numberTarget(value,language='ml'){
 }
 export const numberTargets=Object.fromEntries(numbers.flatMap(n=>['ml','en'].map(l=>{const t=numberTarget(n.value,l);return [t.id,t];})));
 export const DEFAULT_NUMBER_SETTINGS=Object.freeze({source:'service',male:'Charon',female:'Kore',voicePause:.7,languagePause:1,numberPause:2,from:1,to:100});
-export function numberSettings(value={}){
-  const result={...DEFAULT_NUMBER_SETTINGS};
+export function numberSettings(value={},limit=100){
+  const result={...DEFAULT_NUMBER_SETTINGS,to:limit};
   if(value.source==='device')result.source='device';
   for(const key of ['male','female'])if(typeof value[key]==='string'&&value[key].length>0&&value[key].length<200)result[key]=value[key];
   for(const key of ['voicePause','languagePause'])if(Number.isFinite(value[key])&&value[key]>=.2&&value[key]<=5)result[key]=value[key];
   if(Number.isFinite(value.numberPause)&&value.numberPause>=.5&&value.numberPause<=10)result.numberPause=value.numberPause;
-  for(const key of ['from','to'])if(Number.isInteger(value[key])&&value[key]>=1&&value[key]<=100)result[key]=value[key];
-  for(const key of ['mlMale','mlFemale','enMale','enFemale'])if(typeof value[key]==='string'&&value[key].length<250)result[key]=value[key];
+  for(const key of ['from','to'])if(Number.isInteger(value[key])&&value[key]>=1&&value[key]<=limit)result[key]=value[key];
+  for(const key of ['mlMale','mlFemale','frMale','frFemale','enMale','enFemale'])if(typeof value[key]==='string'&&value[key].length<250)result[key]=value[key];
   return result;
 }
 export function numberPlaylist(from,to,settings={}){
-  if(!Number.isInteger(from)||!Number.isInteger(to)||from<1||to>100||from>to)throw Error('Choose a range from 1 to 100, with the first number before the last.');
-  const s=numberSettings(settings);if(s.numberPause<=Math.max(s.voicePause,s.languagePause))throw Error('The pause between numbers must be longer than the other pauses.');
+  return rangePlaylist(numberPairs,from,to,settings);
+}
+const numberPairs=numbers.map(n=>[numberTargets[`number-ml-${n.value}`],numberTargets[`number-en-${n.value}`]]);
+export function sectionPairs(items){
+  return items.map(item=>{
+    const text=item.meaning;
+    return [item,{id:`translation-${item.language}-${item.id}`,language:'en',kind:'translation',section:item.section,ml:text,roman:text,title:text}];
+  });
+}
+export function rangePlaylist(pairs,from,to,settings={}){
+  if(!Number.isInteger(from)||!Number.isInteger(to)||from<1||to>pairs.length||from>to)throw Error(`Choose a range from 1 to ${pairs.length}, starting with the lower value.`);
+  const s=numberSettings(settings,pairs.length);
+  if(s.numberPause<=Math.max(s.voicePause,s.languagePause))throw Error('The pause between entries must be longer than the other pauses.');
   const playlist=[];
-  for(let value=from;value<=to;value++)for(const [index,[language,gender]] of [['ml','male'],['ml','female'],['en','male'],['en','female']].entries()){
-    playlist.push({target:numberTarget(value,language),value,gender,voice:s[gender],pauseAfter:index===3?(value===to?0:s.numberPause):index===1?s.languagePause:s.voicePause});
+  for(let value=from;value<=to;value++){
+    const [original,english]=pairs[value-1];
+    for(const target of [original,english]){
+      playlist.push({target,value,gender:'male',voice:s.male,pauseAfter:s.voicePause});
+      playlist.push({target,value,gender:'female',voice:s.female,pauseAfter:target===original?s.languagePause:value===to?0:s.numberPause});
+    }
   }
   return playlist;
 }

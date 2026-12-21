@@ -13,8 +13,8 @@ import {speakingPanel,setupSpeaking} from './speaking-ui.js';
 import {recordSpeaking,dueSpeaking} from './speech-learning.js';
 import {feedbackPage,setupFeedback} from './feedback-page.js';
 import {connectionsPage,setupConnections} from './connections-ui.js';
-import {numberTargets} from './numbers.js';
-import {numbersPage,setupNumbers} from './numbers-ui.js';
+import {numberTargets,sectionPairs} from './numbers.js';
+import {numbersPage,setupNumbers,sectionAudio} from './numbers-ui.js';
 import {gatewayJSON} from './gateway.js';
 const {vowels,consonants,signs,chillus,conjuncts,scriptItems,writingItems,syllableBases,syllablePatterns,syllableForms,words,phrases,grammarItems,phoneticsItems,soundTopics,sections,lessons,allItems,byId,units,constructionItems}=catalog;
 const STORAGE_KEY=language==='ml'?MALAYALAM_STORAGE_KEY:'bhaasa.progress.fr.v2';
@@ -252,6 +252,33 @@ function aboutPage() {
 }
 function notFound() {return `${pageHeading('A SMALL DETOUR','This page isn’t here.','Head back to your learning path to pick up where you left off.')}<a class="button primary" href="#learn">Back to learning ${icon('arrow')}</a>`;}
 
+function recordingList(page,id){
+  let items,label,key=page;
+  switch(page){
+    case 'script':
+      if(activeScript==='Syllables'){
+        items=syllableForms.filter(f=>f.baseId===syllableBase).map(f=>byId[f.itemId]);
+        key+='-'+syllableBase;label='Syllables for this base';
+      }else{
+        items=scriptItems;label='All letters and signs';
+      }
+      break;
+    case 'phonetics':
+      items=soundTopics.flatMap(topic=>topic.examples.map(text=>allItems.find(item=>item.kind==='word'&&item.ml===text)));
+      label='Sound contrasts';break;
+    case 'words':
+      items=[...words,...phrases];label='All words and phrases';break;
+    case 'grammar':
+      items=grammarItems;label='Grammar examples';break;
+    case 'constructions':
+      items=id?units.find(unit=>unit.id===id)?.items:constructionItems;
+      if(!items)return;
+      if(id)key+='-'+id;
+      label=id?'Unit examples':'All construction examples';break;
+    default:return;
+  }
+  return {key:language+'-'+key,name:languageInfo.name,label,script:page==='script',pairs:sectionPairs(items)};
+}
 function render(focus=false) {
   traceCleanup();speakingCleanup();speakingCleanup=()=>{};speakingPause=()=>{};
   feedbackCleanup();feedbackCleanup=()=>{};feedbackPause=()=>{};
@@ -279,9 +306,14 @@ function render(focus=false) {
     default:content=notFound();
   }
   $('#app').innerHTML=shell(content,section);
+  const list=recordingList(page,id);
+  if(list){
+    const heading=$('#main > .page-heading')||$('#main > .construction-rule');
+    heading.insertAdjacentHTML('afterend',sectionAudio(list));
+  }
   document.body.dataset.route=route();
   document.title=`${({learn:'Learn',numbers:'Numbers 1–100',script:'Writing system',words:'Words & phrases',grammar:'Grammar',phonetics:`Sounds of ${languageInfo.name}`,constructions:'Useful constructions',speaking:'Speak & listen',audio:'Voices & recordings',lesson:'Lesson',item:'Explore & write',review:'Practice',progress:'Your progress',feedback:'Give feedback',connections:'Connections & models',about:'About'})[page]||'Learn'} · Bhaasa`;
-  if(page==='numbers'){const control=setupNumbers({audio,notify:toast});numbersCleanup=control.cleanup;numbersPause=control.pause;}
+  if(page==='numbers'||list){const control=setupNumbers({audio,notify:toast},list);numbersCleanup=control.cleanup;numbersPause=control.pause;}
   if(page==='connections')connectionsCleanup=setupConnections({audio,language,languageName:languageInfo.name,notify:toast});
   if(page==='feedback'){const control=setupFeedback(language);feedbackCleanup=control.cleanup;feedbackPause=control.pause;}
   if(page==='item'&&byId[id]&&$('#writing-canvas'))setupCanvas(byId[id]);
@@ -379,7 +411,7 @@ $('#app').addEventListener('click',async e=>{
   if(e.target.closest('.skip')){e.preventDefault();$('#main').focus();return;}
   const button=e.target.closest('button,[data-action]');if(!button||button.disabled)return;
   if(button.dataset.audio||button.dataset.device||button.dataset.clipPlay||button.dataset.clipDelete){await handleAudioClick(button);return;}
-  if(button.dataset.speak){speak(button.dataset.speak);return;}
+  if(button.dataset.speak){numbersPause();speak(button.dataset.speak);return;}
   if(button.dataset.script){activeScript=button.dataset.script;render();return;}
   if(button.dataset.soundGroup&&['Vowels','Consonants','Vowel signs','Chillus','Conjuncts'].includes(button.dataset.soundGroup)){soundFeatureGroup=button.dataset.soundGroup;render();return;}
   if(button.dataset.card!==undefined){studyIndex=Number(button.dataset.card);render();return;}
@@ -425,7 +457,7 @@ $('#app').addEventListener('change',async e=>{
     if(e.target.id==='voice-gender-filter'){$('#active-voice').querySelectorAll('option').forEach(o=>{o.hidden=e.target.value!=='all'&&o.dataset.gender!==e.target.value;});}
     if(e.target.id==='audio-target'){audioTargetId=e.target.value;if(route()===`audio/${audioTargetId}`)render();else location.hash=`audio/${audioTargetId}`;}
     if(e.target.id==='audio-file'&&e.target.files[0]){await audio.store(audioTargets[audioTargetId],audio.active,e.target.files[0],'file');toast('Audio saved for the selected target and voice.');}
-    if(e.target.id==='audio-backup'&&e.target.files[0]){const count=await audio.import(e.target.files[0],{...audioTargets,...numberTargets},$('#audio-overwrite').checked);toast(`${count} audio clips imported.`);}
+    if(e.target.id==='audio-backup'&&e.target.files[0]){const count=await audio.import(e.target.files[0],{...audioTargets,...numberTargets,...Object.fromEntries(sectionPairs(allItems).map(([,en])=>[en.id,en]))},$('#audio-overwrite').checked);toast(`${count} audio clips imported.`);}
     if(e.target.id==='voice-kind'){
       const f=$('#voice-form');const kind=e.target.value;
       if(kind!=='service'){f.elements.provider.value=kind==='device'?'device':'human';f.elements.model.value=kind==='device'?'speech-synthesis':'recording';f.elements.voice.value=kind==='device'?'default':'speaker-1';}f.elements.endpoint.disabled=kind!=='service';

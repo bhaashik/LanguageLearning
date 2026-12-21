@@ -30,7 +30,7 @@ def gateway(route):
     assert req.headers.get('x-bhaasa-gateway-token')==ACCESS
     data=req.post_data_json;calls.append(data)
     assert data['provider']=='gemini' and data['model']=='gemini-2.5-flash-preview-tts'
-    assert data['voice'] in ('Charon','Kore') and data['language'] in ('ml-IN','en-US')
+    assert data['voice'] in ('Charon','Kore') and data['language'] in ('ml-IN','fr-FR','en-US')
     if hold:held.append(route);return
     if failure and data['language']=='en-US':
         failure=False;route.fulfill(status=429,body='fixture quota error',headers=headers);return
@@ -98,7 +98,7 @@ with sync_playwright() as p:
     page.screenshot(path=str(OUT/'numbers-phone.png'),full_page=False)
     # Offline shell and both-language saved playback survive a reload.
     page.wait_for_function('navigator.serviceWorker.controller !== null',timeout=20000)
-    page.wait_for_function("async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith('-v25'));}")
+    page.wait_for_function("async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith('-v26'));}")
     ctx.set_offline(True);page.reload();expect(page.locator('.number-card')).to_have_count(100)
     set_range(page,1,2);action(page,'play');expect(page.locator('#numbers-status')).to_contain_text('Finished numbers 1–2',timeout=15000);assert len(calls)==before
     ctx.set_offline(False)
@@ -123,6 +123,33 @@ with sync_playwright() as p:
     q.locator('#language-choice').select_option('fr');q.wait_for_function("document.querySelector('#language-choice')?.value==='fr'");q.goto(BASE+'#numbers');expect(q.locator('.number-card')).to_have_count(100);expect(q.locator('#number-1')).to_contain_text('ഒന്ന്');expect(q.locator('#numbers-saved')).to_contain_text('8 of 400')
     with q.expect_download() as download:action(q,'list')
     assert len(download.value.path().read_text(encoding='utf-8-sig').splitlines())==101
+    for lang in ('ml','fr'):
+        ctx=browser.new_context(accept_downloads=True)
+        seed(ctx)
+        ctx.route(GATEWAY+'/**',gateway)
+        tab=ctx.new_page()
+        tab.on('pageerror',lambda e:errors.append(str(e)))
+        tab.goto(BASE+'#learn')
+        tab.evaluate('''lang=>{
+            localStorage.setItem('bhaasa.language',lang);
+            localStorage.setItem('bhaasa.voices.fr.v1',localStorage.getItem('bhaasa.voices.v1'));
+        }''',lang)
+        connect(tab)
+        tab.reload()
+        for section in ('script','phonetics','words','grammar','constructions'):
+            tab.goto(BASE+'#'+section)
+            tab.locator('#numbers-section > summary').click()
+            size=tab.locator('.range-index li').count()
+            assert size>1
+            expect(tab.locator('[name=to]')).to_have_value(str(size))
+            set_range(tab,1,1)
+            action(tab,'generate')
+            expect(tab.locator('#numbers-status')).to_contain_text('Saved all 4')
+            assert [call['language'] for call in calls[-4:]]==[{'ml':'ml-IN','fr':'fr-FR'}[lang]]*2+['en-US']*2
+            with tab.expect_download() as result:action(tab,'wav')
+            with wave.open(str(result.value.path())) as recording:
+                assert recording.getnframes()==62400
+        ctx.close()
     assert not errors,errors
     browser.close()
-print('Numbers browser checks passed: content, generation/cache/resume, cancel, WAV pauses, ZIP restore, responsive layout and offline bilingual playback. Provider/audio fixtures only.')
+print('Numbers and section audio browser checks passed: content, generation/cache/resume, cancel, WAV pauses, ZIP restore, responsive layout and offline bilingual playback. Provider/audio fixtures only.')

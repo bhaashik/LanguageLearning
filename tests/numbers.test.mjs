@@ -54,3 +54,19 @@ test('Gemini gateway accepts English and sends an English reading prompt, not Ma
   assert.equal(status,200);assert.equal(body.subarray(0,4).toString(),'RIFF');assert.match(upstream.contents[0].parts[0].text,/English/);assert.ok(!upstream.contents[0].parts[0].text.includes('Malayalam'));assert.equal(upstream.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,'Charon');
   assert.match(readingInstructions('en-US'),/English/);assert.match(readingInstructions('ml-IN'),/Malayalam/);assert.match(readingInstructions('fr-FR'),/French/);
 });
+
+test('section audio preserves original targets and includes the last writing forms beyond 100',async()=>{
+  const {sectionPairs,rangePlaylist}=await import('../numbers.js');
+  const {getCatalog}=await import('../catalog.js');
+  const items=getCatalog('ml').scriptItems,pairs=sectionPairs(items);
+  const limit=items.length;
+  assert.ok(limit>100);
+  assert.equal(numberSettings({to:limit},limit).to,limit);
+  const plan=rangePlaylist(pairs,101,limit);
+  assert.equal(plan.length,4*(limit-100));
+  assert.equal(plan[0].target,items[100]);
+  assert.equal(plan.at(-1).target.ml,items.at(-1).meaning);
+  assert.equal(plan.at(-1).pauseAfter,0);
+  assert.throws(()=>rangePlaylist(pairs,1,limit+1));
+  assert.equal(numberSettings({frMale:'voice'},6).frMale,'voice');
+});

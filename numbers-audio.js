@@ -25,7 +25,7 @@ export function numberProfile(base,step,settings){
   if(!base||base.kind!=='service'||!['gemini','firebase'].includes(base.provider))throw Error('Connect a Gemini speech service in Connections & models, or choose device voices below.');
   if(!base.model)throw Error('Choose a Gemini speech model in Connections & models.');
   if(settings.male===settings.female)throw Error('Choose two different male and female voices.');
-  return {...base,voice:step.voice,gender:step.gender,name:`Numbers · ${step.gender} · ${step.voice}`};
+  return {...base,voice:step.voice,gender:step.gender,name:`${step.target.section} · ${step.gender} · ${step.voice}`};
 }
 function playFile(blob,signal){
   checkStopped(signal);
@@ -33,7 +33,7 @@ function playFile(blob,signal){
     const url=URL.createObjectURL(blob),audio=new Audio(url);let finished=false;
     const finish=error=>{if(finished)return;finished=true;clearTimeout(timer);audio.onended=audio.onerror=null;signal?.removeEventListener('abort',stop);audio.pause();audio.removeAttribute('src');audio.load();URL.revokeObjectURL(url);error?reject(error):resolve();};
     const stop=()=>finish(abortError());
-    const timer=setTimeout(()=>finish(Error('Audio playback timed out. Try this number again.')),90000);
+    const timer=setTimeout(()=>finish(Error('Audio playback timed out. Try this entry again.')),90000);
     audio.onended=()=>finish();audio.onerror=()=>finish(Error('This saved audio could not play. Try another browser or import a different recording.'));
     signal?.addEventListener('abort',stop,{once:true});audio.play().catch(finish);
   });
@@ -44,7 +44,7 @@ export async function deviceVoices(){
 async function deviceSpeak(step,settings,signal){
   const key=step.target.language+(step.gender==='male'?'Male':'Female'),voices=await deviceVoices();checkStopped(signal);
   const voice=voices.find(v=>(v.voiceURI||v.name)===settings[key]&&v.lang.toLowerCase().replace('_','-').split('-')[0]===step.target.language);
-  if(!voice)throw Error(`Select a ${step.gender} ${step.target.language==='ml'?'Malayalam':'English'} device voice. Voice gender must be selected by you; it cannot be detected reliably.`);
+  if(!voice)throw Error(`Select a ${step.gender} ${step.target.language.toUpperCase()} device voice. Voice gender must be selected by you; it cannot be detected reliably.`);
   if(nativeBridge()){
     const stop=()=>{void nativeBridge().stopSpeech().catch(()=>{});};signal?.addEventListener('abort',stop,{once:true});
     try{await nativeBridge().speak({text:step.target.ml,voice:voice.voiceURI||voice.name,lang:voice.lang});checkStopped(signal);}finally{signal?.removeEventListener('abort',stop);}return;
@@ -59,16 +59,17 @@ async function deviceSpeak(step,settings,signal){
   });
 }
 export class NumbersAudio{
-  constructor(){this.clips=[];}
-  async load(){this.clips=(await listClips()).filter(c=>c.section==='numbers');}
-  cached(step,base,settings){const profile=numberProfile(base,step,settings);return this.clips.find(c=>c.key===clipKey(step.target,profile)&&c.text===step.target.ml);}
+  constructor(targets=numberTargets){this.targets=targets;this.clips=[];}
+  async load(){this.clips=(await listClips()).filter(c=>this.targets[c.itemId]?.language===c.language);}
+  cached(step,base,settings){const key=clipKey(step.target,numberProfile(base,step,settings));return this.clips.find(c=>c.key===key&&c.text===step.target.ml);}
   async generate(step,base,settings,signal){
     checkStopped(signal);const existing=this.cached(step,base,settings);if(existing)return existing.blob;
     const p=numberProfile(base,step,settings);let blob;
-    if(p.provider==='firebase')blob=await firebaseClient.speech(step.target.ml,{model:p.model,voice:p.voice,language:step.target.language==='en'?'en-US':'ml-IN',signal});
+    const locale={ml:'ml-IN',fr:'fr-FR',en:'en-US'}[step.target.language];
+    if(p.provider==='firebase')blob=await firebaseClient.speech(step.target.ml,{model:p.model,voice:p.voice,language:locale,signal});
     else{
       const endpoint=validateEndpoint(p.endpoint),request=requestTimeout(signal,45000);
-      try{const response=await fetch(endpoint,{method:'POST',headers:gatewayHeaders(endpoint,{'Content-Type':'application/json','Accept':'audio/*'}),redirect:'error',signal:request.signal,body:JSON.stringify({input:step.target.ml,language:step.target.language==='en'?'en-US':'ml-IN',provider:p.provider,model:p.model,voice:p.voice,response_format:'mp3'})});
+      try{const response=await fetch(endpoint,{method:'POST',headers:gatewayHeaders(endpoint,{'Content-Type':'application/json','Accept':'audio/*'}),redirect:'error',signal:request.signal,body:JSON.stringify({input:step.target.ml,language:locale,provider:p.provider,model:p.model,voice:p.voice,response_format:'mp3'})});
       if(response.status===401)throw Error('Connect with your gateway access code in Connections & models, then try again.');
       if(response.status===400&&step.target.language==='en')throw Error('The gateway rejected English speech. Update the Firebase gateway using the Numbers setup guide, then try again.');
       if(!response.ok)throw Error(`Speech returned HTTP ${response.status}. Completed recordings are saved; retry the range to resume. Check the gateway model and quota.`);
@@ -83,11 +84,11 @@ export class NumbersAudio{
   }
   async export(playlist,base,settings){
     const clips=playlist.map(step=>this.cached(step,base,settings));
-    if(clips.some(c=>!c))throw Error('Generate the selected range first. All four recordings per number are needed for this export.');
+    if(clips.some(c=>!c))throw Error('Generate the selected range first. All four recordings per entry are needed for this export.');
     if(clips.reduce((sum,c)=>sum+c.blob.size,0)>100*1024*1024)throw Error('Export a smaller range to keep the backup under 100 MB.');
     return exportAudio(clips);
   }
-  async import(file){const count=await importAudio(file,numberTargets);await this.load();return count;}
+  async import(file){const count=await importAudio(file,this.targets);await this.load();return count;}
   async recording(playlist,base,settings,signal){
     const context=new (globalThis.AudioContext||globalThis.webkitAudioContext)(),segments=[];
     try{
