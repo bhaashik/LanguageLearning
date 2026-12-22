@@ -1,3 +1,4 @@
+import {practiceCounts,validateCounts} from './merge.js';
 import {nextReview} from './repetition.js';
 export const STORAGE_KEY = 'bhaasa.progress.v2';
 export const LEGACY_STORAGE_KEY = 'aksharam.progress.v1';
@@ -63,6 +64,7 @@ export function validateProgress(value, validIds, lessonIds,language=value?.lang
       if(validIds.has(id)&&s&&counter(s.attempts)&&counter(s.matches)&&s.matches<=s.attempts&&Number.isInteger(s.stage)&&s.stage>=0&&s.stage<=5&&Number.isFinite(s.due)&&s.due>=0&&typeof s.lastTranscript==='string'&&s.lastTranscript.length<=2000&&unit(s.lastCoverage)&&Number.isFinite(s.lastAt))clean.speaking[id]={attempts:s.attempts,matches:s.matches,stage:s.stage,due:s.due,lastTranscript:s.lastTranscript,lastCoverage:s.lastCoverage,lastAt:s.lastAt,source:String(s.source||'asr').slice(0,64)};
     }
   }
+  validateCounts(clean,value.counts);
   return clean;
 }
 export function startSession(progress,now=Date.now()) {return {...progress,session:{startedAt:now,lastAt:now,sections:{},writing:writingSession(),speaking:{attempts:0,matches:0,totalCoverage:0}}};}
@@ -83,7 +85,7 @@ export function recordTrace(progress,id,result,now=Date.now()){
   progress=ensureSession(progress,now);const old=progress.writing?.[id]||emptyWriting(),s=progress.session.writing||writingSession();
   if(result.drawingId&&old.last?.drawingId===result.drawingId)return progress;
   progress=updateWriting(progress,id,{attempts:old.attempts+1,bestFit:Math.max(old.bestFit,result.fit),last:{fit:result.fit,smoothness:result.smoothness,strokeCount:result.strokeCount,passed:result.passed===true,drawingId:result.drawingId||null}});
-  return {...progress,session:{...progress.session,lastAt:now,writing:{...s,checks:s.checks+1,totalFit:s.totalFit+result.fit}}};
+  return {...progress,counts:practiceCounts(progress,'trace:'+id),session:{...progress.session,lastAt:now,writing:{...s,checks:s.checks+1,totalFit:s.totalFit+result.fit}}};
 }
 export function recordHandwritingRecognition(progress,id,{text,matched,drawingId,recognitionKey,provider,model,previousReadings=[],force=false},now=Date.now()){
   progress=ensureSession(progress,now);const old=progress.writing?.[id]||emptyWriting(),o=old.ocr,s=progress.session.writing||writingSession(),judged=typeof matched==='boolean';
@@ -92,7 +94,7 @@ export function recordHandwritingRecognition(progress,id,{text,matched,drawingId
   const reading={drawingId:drawingId||null,recognitionKey:key,text:typeof text==='string'?text.slice(0,80):null,matched:judged?matched:null,provider:typeof provider==='string'?provider.slice(0,64):null,model:typeof model==='string'?model.slice(0,150):null};
   const unique=readings.filter((r,i)=>readings.findIndex(v=>v.drawingId===r.drawingId&&v.recognitionKey===r.recognitionKey)===i);
   progress=updateWriting(progress,id,{ocr:{requests:o.requests+1,judged:o.judged+Number(judged),correct:o.correct+Number(matched===true),lastText:reading.text,lastMatched:reading.matched,lastDrawingId:reading.drawingId,lastRecognitionKey:key,lastProvider:reading.provider,lastModel:reading.model,readings:drawingId?[...unique.filter(r=>r.drawingId!==drawingId||r.recognitionKey!==key),reading].slice(-20):unique}});
-  return {...progress,session:{...progress.session,lastAt:now,writing:{...s,ocrRequests:s.ocrRequests+1,ocrJudged:s.ocrJudged+Number(judged),ocrCorrect:s.ocrCorrect+Number(matched===true)}}};
+  return {...progress,counts:practiceCounts(progress,(judged?matched?'read:':'wrong:':'unclear:')+id),session:{...progress.session,lastAt:now,writing:{...s,ocrRequests:s.ocrRequests+1,ocrJudged:s.ocrJudged+Number(judged),ocrCorrect:s.ocrCorrect+Number(matched===true)}}};
 }
 
 export function localDay(now = Date.now()) {
@@ -105,6 +107,7 @@ export function recordAnswer(progress, id, correct, now=Date.now(), section=sect
   const old=progress.items[id] || {attempts:0,correct:0,stage:0};
   const review=nextReview(progress.items[id],correct,now);
   return {...progress,
+    counts:practiceCounts(progress,(correct?'hit:':'miss:')+id,'day:'+localDay(now)),
     items:{...progress.items,[id]:{attempts:old.attempts+1,correct:old.correct+Number(correct),...review}},
     activity:{...progress.activity,[localDay(now)]:(progress.activity[localDay(now)]||0)+1},
     session:{...progress.session,lastAt:now,sections:{...progress.session.sections,[section]:{total:(progress.session.sections[section]?.total||0)+1,correct:(progress.session.sections[section]?.correct||0)+Number(correct)}}},

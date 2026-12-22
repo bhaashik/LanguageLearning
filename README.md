@@ -220,6 +220,14 @@ Open **Your progress → Create backup** in the app where your data lives. Choos
 
 Transfer the file privately. On the receiving device, back up any existing work first and close other Bhaasa tabs. Open **Your progress → Restore backup**, select your own trusted file, enter its password and choose **Review backup → Restore now**. The app reloads. Matching settings, language progress and recordings are replaced. Other recordings stay. Verify both languages before removing the original. Installed device voices and permissions can differ across devices. Use HTTPS or localhost and keep the app open during transfer.
 
+### Combine work from different devices
+
+Create a separate encrypted backup on each device first. Keep the original files. On one device, open **Your progress → Merge backup**, select another device’s file, enter its password and choose **Review backup → Merge now**. Repeat for other files. Create a fresh backup of the combined library and merge it back on the other devices. Use **Restore backup** only when you want to replace matching data and bring over settings.
+
+Merge keeps local preferences, credentials, the current session and active writing drafts and guides when both devices have one. It combines both courses, keeps the highest lesson scores, review stages and tracing scores, and uses the latest speaking result. As before, only eight recent items and twenty recognition readings per form are retained. New practice counts are tracked by source so shared practice is counted once. Older backups have no source identifiers. For those, the higher count per overlapping outcome and day is used, so separate attempts in older histories can be undercounted.
+
+Identical recordings for the same target, text and voice are skipped. Different takes are preserved under numbered voices in **Voices & recordings → Your saved audio**. The original remains the default. English Numbers clips appear in the Malayalam library.
+
 ### Separate audio exports
 
 Audio uses IndexedDB, separately from progress JSON. Export a ZIP of all audio, a section, a voice/model, or an item. Its folders are:

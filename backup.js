@@ -1,3 +1,4 @@
+import {mergeProgress,mergeRecordings} from './merge.js';
 import {listClips,restoreClips,clipKey} from './audio-store.js';
 import {getCatalog} from './catalog.js';
 import {validateProgress,STORAGE_KEY,LEGACY_STORAGE_KEY} from './learning.js';
@@ -127,11 +128,27 @@ export async function readBackup(file,password,report=()=>{}){
   return {settings,clips,created};
 }
 
+async function prepareMerge(backup,report){
+  const local=snapshot(),settings={},previous={};
+  for(const [key,lang] of Object.entries(progressKeys)){
+    if(!backup.settings[key])continue;
+    const catalog=getCatalog(lang),ids=new Set(Object.keys(catalog.byId)),lessons=new Set(catalog.lessons.map(l=>l.id));
+    const parse=raw=>validateProgress(JSON.parse(raw),ids,lessons,lang);
+    const incoming=parse(backup.settings[key]);
+    const merged=local[key]?mergeProgress(parse(local[key]),incoming):incoming;
+    previous[key]=local[key];
+    settings[key]=JSON.stringify(validateProgress(merged,ids,lessons,lang));
+  }
+  const audio=await mergeRecordings(await listClips(),backup.clips,report);
+  return {...audio,settings,previous,created:backup.created};
+}
+
 export const backupPanel=`<section class="panel transfer">
-  <h2>Back up &amp; restore both languages</h2>
+  <h2>Back up, merge &amp; restore both languages</h2>
   <p>Move Malayalam and French progress, saved settings, remembered connections and all recordings (including English) in one encrypted file.</p>
   <p>Keep the password separately. It cannot be recovered. Session-only codes and computer configuration files stay on this device.</p>
   <div class="button-row"><button class="button primary" id="backup-all">Create backup</button>
+  <label class="button secondary file-button">Merge backup<input type="file" id="merge-all"></label>
   <label class="button secondary file-button">Restore backup<input type="file" id="restore-all"></label></div>
   <p role="status" id="transfer-result"></p>
   <dialog aria-labelledby="transfer-title"><h2 id="transfer-title"></h2>
@@ -148,19 +165,21 @@ export function setupBackup(beforeExport,setRestoring){
   const dialog=document.querySelector('.transfer dialog'),pass=find('transfer-pass'),repeat=find('transfer-repeat');
   const go=find('transfer-go'),cancel=find('transfer-cancel'),input=find('restore-all');
   const report=text=>{find('transfer-status').textContent=text;};
-  let file,ready;
+  const mergeInput=find('merge-all');
+  let file,ready,merging;
   try{
     const count=sessionStorage.getItem('bhaasa.transfer.result');
     if(count!==null){
-      find('transfer-result').textContent=`Backup restored with ${count} recordings. Check your progress and voices in each language.`;
+      find('transfer-result').textContent=count;
       sessionStorage.removeItem('bhaasa.transfer.result');
     }
   }catch{/* Session storage is optional. */}
-  function open(selected){
+  function open(selected,merge=false){
+    merging=merge;
     file=selected;
     find('transfer-result').textContent='';
-    find('transfer-title').textContent=file?'Restore both languages':'Create encrypted backup';
-    find('transfer-info').textContent=file?'Only use your own trusted backup. Close other Bhaasa tabs first. You can review the backup before restoring.':'Use at least 10 characters. Anyone with this file and password can access your saved connections.';
+    find('transfer-title').textContent=merging?'Merge both languages':file?'Restore both languages':'Create encrypted backup';
+    find('transfer-info').textContent=file?'Only use your own trusted backup. Close other Bhaasa tabs first. You can review the backup before applying changes.':'Use at least 10 characters. Anyone with this file and password can access your saved connections.';
     pass.parentElement.hidden=false;
     repeat.parentElement.hidden=!!file;
     go.textContent=file?'Review backup':'Save backup';
@@ -169,6 +188,7 @@ export function setupBackup(beforeExport,setRestoring){
     pass.focus();
   }
   find('backup-all').onclick=()=>open(null);
+  mergeInput.onchange=()=>{if(mergeInput.files[0])open(mergeInput.files[0],true);mergeInput.value='';};
   input.onchange=()=>{if(input.files[0])open(input.files[0]);input.value='';};
   cancel.onclick=()=>dialog.close();
   dialog.oncancel=e=>{if(go.disabled)e.preventDefault();};
@@ -177,20 +197,40 @@ export function setupBackup(beforeExport,setRestoring){
     go.disabled=cancel.disabled=pass.disabled=repeat.disabled=true;
     try{
       if(ready){
-        report('Restoring…');
+        report(merging?'Merging…':'Restoring…');
         setRestoring(true);
-        try{await restoreClips(ready.clips,()=>applySettings(ready.settings));}
+        try{
+          await restoreClips(ready.clips,()=>{
+            if(merging){
+              const current=snapshot();
+              for(const [key,value] of Object.entries(ready.previous)){
+                if(current[key]!==value)throw Error('Progress changed. Cancel and review this backup again.');
+              }
+            }
+            return applySettings(ready.settings);
+          },{addOnly:merging});
+        }
         catch(error){setRestoring(false);throw error;}
-        try{sessionStorage.setItem('bhaasa.transfer.result',String(ready.clips.length));}catch{}
+        try{sessionStorage.setItem('bhaasa.transfer.result',merging?
+          `Merged progress and added ${ready.clips.length} recordings. Create a new backup to take the combined library to another device.`:
+          `Backup restored with ${ready.clips.length} recordings. Check your progress and voices in each language.`);}catch{}
         location.reload();
         return;
       }
       if(!pass.value)throw Error('Enter your backup password.');
       if(file){
         report('Checking backup…');
-        ready=await readBackup(file,pass.value,report);
+        if(merging)beforeExport();
+        const backup=await readBackup(file,pass.value,report);
+        ready=merging?await prepareMerge(backup,report):backup;
         pass.value='';
         pass.parentElement.hidden=true;
+        if(merging){
+          find('transfer-info').textContent=`Backup from ${new Date(ready.created).toLocaleString()}. Combine progress and keep local settings and conflicting drafts. Add ${ready.clips.length} recordings, including ${ready.conflicts} alternate takes. Skip ${ready.duplicates} duplicates. Find alternate takes in Voices & recordings. For older untracked practice, overlapping results use the higher count. Bhaasa will reload.`;
+          go.textContent='Merge now';
+          report('');
+          return;
+        }
         find('transfer-info').textContent=`Backup from ${new Date(ready.created).toLocaleString()} · ${ready.clips.length} recordings. This replaces matching settings, connections, language progress and recordings. Other recordings stay. Back up this device first if you need its progress. Bhaasa will reload.`;
         go.textContent='Restore now';
         report('');
@@ -199,7 +239,7 @@ export function setupBackup(beforeExport,setRestoring){
         beforeExport();
         report('Preparing backup…');
         const blob=await createBackup(pass.value,report);
-        await exportFile(blob,`Bhaasa-${new Date().toISOString().slice(0,10)}.bhaasa`);
+        await exportFile(blob,`Bhaasa-${new Date().toISOString().slice(0,19).replaceAll(':','-')}.bhaasa`);
         dialog.close();
         find('transfer-result').textContent='Backup prepared. Check that the file was saved before switching devices.';
       }

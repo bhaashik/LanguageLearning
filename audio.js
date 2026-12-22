@@ -18,7 +18,14 @@ export class AudioLibrary {
     if(openai)this.openaiPreset={...this.openaiPreset,endpoint:openai.endpoint||'',model:openai.model,voice:openai.voice};
   }
   get active(){return this.profiles.find(p=>p.id===this.activeId)||this.profiles[0];}
-  async languageClips(){return (await listClips()).filter(c=>(c.language||'ml')===this.language);}
+  async languageClips(){
+    return (await listClips()).filter(clip=>{
+      if(clip.language!=='en')return (clip.language||'ml')===this.language;
+      // English translations belong with their course, including alternate takes.
+      const course=clip.itemId.startsWith('translation-fr-')?'fr':'ml';
+      return course===this.language;
+    });
+  }
   async load(){try{this.clips=await this.languageClips();}catch(e){this.storageError=e.message;}await this.refreshVoices();}
   async refreshVoices(){
     const bridge=nativeBridge();

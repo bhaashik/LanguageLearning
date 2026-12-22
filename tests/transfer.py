@@ -91,6 +91,41 @@ with sync_playwright() as p:
     assert dest.evaluate("""()=>['bhaasa.progress.v2','bhaasa.progress.fr.v2'].every(k=>Object.keys(JSON.parse(localStorage[k]).items).length===1)
         && ['ml','fr'].every(l=>JSON.parse(localStorage['bhaasa.'+l+'-words.v1']).from===2)
         && localStorage['bhaasa.gateway.access.v1'].includes('secret_token_') && !localStorage.unrelated""")
+    def merge(page,payload,added):
+        page.set_input_files('#merge-all',{'name':'test.bhaasa','mimeType':'application/octet-stream','buffer':payload})
+        page.fill('#transfer-pass',password)
+        page.click('#transfer-go')
+        expect(page.locator('#transfer-info')).to_contain_text(f'Add {added} recordings')
+        with page.expect_navigation():
+            page.click('#transfer-go')
+        expect(page.locator('#transfer-result')).to_contain_text('Merged progress')
+
+    dest.evaluate("""async()=>{
+      const {getCatalog}=await import('./catalog.js');
+      const {recordAnswer}=await import('./learning.js');
+      const {saveClip}=await import('./audio-store.js');
+      const {numberTargets}=await import('./numbers.js');
+      const key='bhaasa.progress.fr.v2';
+      localStorage[key]=JSON.stringify(recordAnswer(JSON.parse(localStorage[key]),getCatalog('fr').words[0].id,true));
+      localStorage['bhaasa.ml-words.v1']=JSON.stringify({from:8,to:9});
+      await saveClip(numberTargets['number-en-1'],{model:'test',voice:'Kore',provider:'gemini'},new Blob(['two'],{type:'audio/wav'}));
+    }""")
+    merge(dest,data,1)
+    merge(dest,data,0)
+    assert sorted(clips())==sorted(['ആൾ','ami','one','two','keep'])
+    assert dest.evaluate("()=>JSON.parse(localStorage['bhaasa.ml-words.v1']).from===8")
+    dest.click('#backup-all')
+    dest.fill('#transfer-pass',password)
+    dest.fill('#transfer-repeat',password)
+    with dest.expect_download() as combined:
+        dest.click('#transfer-go')
+    merged=Path(combined.value.path()).read_bytes()
+    merge(source,merged,2)
+    merge(source,merged,0)
+    assert source.evaluate("()=>Object.values(JSON.parse(localStorage['bhaasa.progress.fr.v2']).items)[0].attempts===2")
+    assert source.evaluate("()=>JSON.parse(localStorage['bhaasa.ml-words.v1']).from===2")
+    source.goto(url.replace('#progress','#audio'))
+    expect(source.locator('.clip-row').filter(has_text='merged')).to_have_count(1)
     assert not errors,errors
     browser.close()
 print('Encrypted transfer passed')

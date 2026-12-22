@@ -1,3 +1,4 @@
+import {practiceCounts} from './merge.js';
 import {nextReview} from './repetition.js';
 import {ensureSession,localDay} from './learning.js';
 // Preserve accents and inflectional spelling. Only punctuation/case/spacing and
@@ -23,6 +24,6 @@ export function recordSpeaking(progress,id,result,now=Date.now()){
   const old=progress.speaking?.[id]||{attempts:0,matches:0,stage:0},review=nextReview(old,result.matched,now);
   const entry={attempts:old.attempts+1,matches:old.matches+Number(result.matched),lastTranscript:result.transcript,lastCoverage:result.coverage,lastAt:now,source:String(result.source||'asr').slice(0,64),...review};
   const session=progress.session||{startedAt:now,lastAt:now,sections:{}},s=session.speaking||{attempts:0,matches:0,totalCoverage:0};
-  return {...progress,speaking:{...progress.speaking,[id]:entry},activity:{...progress.activity,[localDay(now)]:(progress.activity[localDay(now)]||0)+1},recent:[...(progress.recent||[]).filter(previous=>previous!==id),id].slice(-8),session:{...session,lastAt:now,speaking:{attempts:s.attempts+1,matches:s.matches+Number(result.matched),totalCoverage:s.totalCoverage+result.coverage}}};
+  return {...progress,counts:practiceCounts(progress,(result.matched?'match:':'retry:')+id,'day:'+localDay(now)),speaking:{...progress.speaking,[id]:entry},activity:{...progress.activity,[localDay(now)]:(progress.activity[localDay(now)]||0)+1},recent:[...(progress.recent||[]).filter(previous=>previous!==id),id].slice(-8),session:{...session,lastAt:now,speaking:{attempts:s.attempts+1,matches:s.matches+Number(result.matched),totalCoverage:s.totalCoverage+result.coverage}}};
 }
 export const dueSpeaking=(progress,items,now=Date.now())=>items.filter(item=>progress.speaking?.[item.id]?.due<=now).sort((a,b)=>progress.speaking[a.id].due-progress.speaking[b.id].due);

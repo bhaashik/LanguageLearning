@@ -57,7 +57,7 @@ export async function importAudio(blob,targets,overwrite=false){
 }
 
 // Stage all replacements together. A synchronous settings failure also aborts the audio writes.
-export async function restoreClips(clips,applySettings){
+export async function restoreClips(clips,applySettings,{addOnly=false}={}){
   const database=await db();
   return new Promise((resolve,reject)=>{
     const tx=database.transaction('clips','readwrite'),store=tx.objectStore('clips');
@@ -68,7 +68,7 @@ export async function restoreClips(clips,applySettings){
       reject(failure||tx.error||Error('Recording storage is unavailable.'));
     };
     try{
-      for(const clip of clips)store.put(clip);
+      for(const clip of clips){if(addOnly)store.add(clip);else store.put(clip);}
       // Run only after every put has succeeded, while the transaction is active.
       store.count().onsuccess=()=>{
         try{rollback=applySettings();}catch(error){failure=error;tx.abort();}
