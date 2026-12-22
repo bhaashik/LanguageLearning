@@ -1,9 +1,12 @@
 {
   "version": "0.7.3",
   "platform": "windows",
-  "state": "building",
+  "state": "ready",
   "sourceCommit": "133e2ddd770b6a00551c96b0249c686a0b376461",
-  "updatedAt": "2026-12-22T11:06:24.279Z",
+  "updatedAt": "2026-12-22T11:07:38.834Z",
   "runURL": "https://github.com/bhaashik/LanguageLearning/actions/runs/51041553618",
-  "architecture": null
+  "architecture": "x64",
+  "file": "Bhaasa-windows-x64.zip",
+  "bytes": 37147105,
+  "sha256": "b131f0df056fd7c8a0e9f92a8286377967b16351391bab03270b2a4071ce6998"
 }
