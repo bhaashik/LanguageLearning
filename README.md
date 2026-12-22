@@ -214,6 +214,14 @@ The native speech gateway also supports Gemini audio generation. Set `BHAASA_TTS
 
 Each stored clip has a language, section, level, stable content ID, provider, model, voice, source, exact text, timestamps, and revision. Changing a model or voice keeps a separate collection. Renaming a profile does not invalidate its recordings. Audio for changed content text is not reused automatically.
 
+### Move both languages to another device
+
+Open **Your progress → Create backup** in the app where your data lives. Choose a strong password of at least 10 characters, confirm it and save the encrypted `.bhaasa` file. Keep the password separately. Bhaasa cannot recover it. The file includes both courses’ progress and writing practice, saved app settings, remembered connection credentials, and every saved recording including English. Session-only codes, native browser preferences, server files such as `providers.env`, and feedback drafts and reports stay on the source device.
+
+Transfer the file privately. On the receiving device, back up any existing work first and close other Bhaasa tabs. Open **Your progress → Restore backup**, select your own trusted file, enter its password and choose **Review backup → Restore now**. The app reloads. Matching settings, language progress and recordings are replaced. Other recordings stay. Verify both languages before removing the original. Installed device voices and permissions can differ across devices. Use HTTPS or localhost and keep the app open during transfer.
+
+### Separate audio exports
+
 Audio uses IndexedDB, separately from progress JSON. Export a ZIP of all audio, a section, a voice/model, or an item. Its folders are:
 
 ```text

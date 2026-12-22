@@ -1,3 +1,4 @@
+import {backupPanel,setupBackup} from './backup.js';
 import {catalog,language,languageInfo,LANGUAGES} from './catalog.js';
 import {STORAGE_KEY as MALAYALAM_STORAGE_KEY, LEGACY_STORAGE_KEY, emptyProgress, validateProgress, recordAnswer, dueItems, shuffle, answerFor, choicesFor, finishLesson, ensureSession, startSession, sectionScores, updateWriting,recordTrace,recordHandwritingRecognition} from './learning.js';
 import {glossLegend} from './linguistics.js';
@@ -73,7 +74,8 @@ const icons={
 icons.numbers=icons.words;icons.phonetics=icons.sound;icons.audio=icons.sound;icons.speaking=icons.sound;icons.constructions=icons.grammar;icons.feedback=icons.grammar;icons.connections=icons.grammar;
 function icon(name,cls='') {return `<svg class="icon ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]||icons.learn}</svg>`;}
 function toast(message) {$('#toast').textContent=message;$('#toast').classList.add('visible'); clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('#toast').classList.remove('visible'),4500);}
-function save() {try {localStorage.setItem(STORAGE_KEY,JSON.stringify(progress));storageOK=true;} catch {storageOK=false;toast('This browser cannot save progress. Export a backup from Your progress.');}}
+let restoring=false;
+function save() {if(restoring)return;try {localStorage.setItem(STORAGE_KEY,JSON.stringify(progress));storageOK=true;} catch {storageOK=false;toast('This browser cannot save progress. Export a backup from Your progress.');}}
 function packQuiz(){return quiz?{...quiz,items:quiz.items.map(i=>i.id),pool:quiz.pool.map(i=>i.id)}:null;}
 function restoreQuiz(q){
   if(!q||!Array.isArray(q.items)||!q.items.length||q.items.length>8||!q.items.every(id=>ids.has(id))||new Set(q.items).size!==q.items.length||!Number.isInteger(q.index)||q.index<0||q.index>=q.items.length||typeof q.answered!=='boolean'||typeof q.done!=='boolean'||!Array.isArray(q.history)||q.history.length!==q.index+Number(q.answered)||!q.history.every(h=>h&&typeof h.choice==='string'&&h.choice.length<250)||!Array.isArray(q.options)||q.options.length>4||new Set(q.options).size!==q.options.length||!q.options.every(o=>typeof o==='string'&&o.length<250))return null;
@@ -238,6 +240,7 @@ function progressPage() {
   const correct=entries.reduce((n,i)=>n+i.correct,0);
   const done=lessons.filter(l=>completed(l.id)).length;
   return `${pageHeading('YOUR JOURNEY, AT YOUR PACE','Small steps add up.','Your progress is saved in this browser. No account, subscription, or server needed.')}
+  ${backupPanel}
   <div class="stats-grid">${[[done,'lessons completed'],[entries.length,'items practised'],[answers?`${Math.round(correct/answers*100)}%`:'—','answers correct'],[Object.keys(progress.activity).length,'learning days']].map(([n,label])=>`<section class="stat-card"><strong>${n}</strong><span>${label}</span></section>`).join('')}</div>
   ${scoresPanel()}${speakingSummary(progress)}${repetitionPanel(progress,allItems)}${canTrace?writingSummary():''}<div class="section-title"><h2>Your lesson notebook</h2><span>80% to complete a lesson</span></div><div class="score-list">${lessons.map(l=>`<a href="#lesson/${l.id}" class="score-row"><span>${l.title}</span><div class="progress-track"><span style="width:${(progress.lessons[l.id]||0)*100}%"></span></div><strong>${l.id in progress.lessons?`${Math.round(progress.lessons[l.id]*100)}%`:'Not started'}</strong>${completed(l.id)?icon('check'):icon('arrow')}</a>`).join('')}</div>
   <section class="backup-card"><div><h2>Keep your notebook safe.</h2><p>Clearing browser data removes your progress. Export a small backup to keep it, or move it to another device.</p>${!storageOK?'<p class="notice">Browser storage is unavailable. Export before closing this page.</p>':''}</div><div class="button-row"><button class="button primary" data-action="export">${icon('download')} Export progress</button><label class="button secondary file-button">Import backup<input type="file" id="import-progress" accept="application/json,.json"></label><button class="text-button danger" data-action="reset">Reset progress</button></div></section>`;
@@ -312,6 +315,7 @@ function render(focus=false) {
     heading.insertAdjacentHTML('afterend',sectionAudio(list));
   }
   document.body.dataset.route=route();
+  if(page==="progress")setupBackup(()=>{savePosition();if(!storageOK)throw Error("Progress could not be saved. Check available storage.");},value=>{restoring=value;});
   document.title=`${({learn:'Learn',numbers:'Numbers 1–100',script:'Writing system',words:'Words & phrases',grammar:'Grammar',phonetics:`Sounds of ${languageInfo.name}`,constructions:'Useful constructions',speaking:'Speak & listen',audio:'Voices & recordings',lesson:'Lesson',item:'Explore & write',review:'Practice',progress:'Your progress',feedback:'Give feedback',connections:'Connections & models',about:'About'})[page]||'Learn'} · Bhaasa`;
   if(page==='numbers'||list){const control=setupNumbers({audio,notify:toast},list);numbersCleanup=control.cleanup;numbersPause=control.pause;}
   if(page==='connections')connectionsCleanup=setupConnections({audio,language,languageName:languageInfo.name,notify:toast});
