@@ -60,3 +60,11 @@ In either language, expand **Listen & save recordings** near the top of Writing 
 - Grammar uses the example sentences. Useful constructions offers both the complete list and the examples within each unit.
 
 Choose **Generate & save range**, then **Download range WAV** for one recording with both voices in the learning language followed by both English voices for each entry. Use **Export recordings ZIP** for separate clips. If a download exceeds 100 MB, choose a shorter range. Device voices support playback only.
+
+## Playback with separately recorded files
+
+In Numbers or a main section, open **Listen & save recordings**. Choose **Load test recordings** once while connected to load that section and select all four voices. The included eSpeak NG clips are synthetic playback tests. Pronunciation has not been reviewed. They stay separate from Gemini and personal clips.
+
+For your own recordings, set the first entry, choose the language and voice under **Supply your own recordings**, then select one MP3 or WAV per entry (up to 20 MB each). Number filenames in order, such as 001.mp3 and 002.mp3. Review the file assignments before confirming. Repeat for each available voice with the same starting entry. Split a continuous track into entry files before importing. Replacing a supplied voice also affects the same item wherever it appears.
+
+Choose **My supplied recordings** or **Synthetic test recordings** for offline playback. Missing voices are skipped. Use **Play selected range**, or enable **Play when I move** and use the navigation buttons. Stop ongoing playback before jumping. **Download range WAV** combines available clips with pauses. To transfer individual clips, export a recordings ZIP, import it on the other device and select the same audio source.

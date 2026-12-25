@@ -31,7 +31,7 @@ export async function saveClip(target,profile,blob,origin='file') {
     previous.onsuccess=()=>{const now=Date.now();saved={key,language:target.language||'ml',section:target.section,scope:target.kind,itemId:target.id,text:target.ml,provider:profile.provider,model:profile.model,voice:profile.voice,gender:profile.gender||'unspecified',profileName:profile.name,origin,mime:blob.type,blob,createdAt:previous.result?.createdAt||now,updatedAt:now,revision:(previous.result?.revision||0)+1};store.put(saved);};
     tx.oncomplete=()=>resolve(saved);tx.onerror=()=>reject(Error('Could not save audio. Storage may be full; export a backup and free some space.'));
   });
-  await recordingCopy?.(clip);
+  if(profile.provider!=='espeak-ng')await recordingCopy?.(clip);
   return clip;
 }
 const slug=value=>String(value).replace(/[^a-zA-Z0-9_.-]+/g,'_').slice(0,100)||'default';

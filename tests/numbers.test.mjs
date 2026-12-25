@@ -90,3 +90,20 @@ test('quota retries are bounded and stopping a pacing wait sends no new request'
   await assert.rejects(library.generate(step,profile,numberSettings(),controller.signal,()=>controller.abort()),{name:'AbortError'});
   assert.equal(requests,2);
 });
+
+test('pot at 3/4 distinguishes unsupported English from a provider or settings error',async t=>{
+  const library=new NumbersAudio(),s=numberSettings({requestGap:0});
+  const base={kind:'service',provider:'gemini',model:'tts',endpoint:'https://speech.example/api/speech'};
+  const step=numberPlaylist(1,1)[2];
+  let reason;
+  t.mock.method(globalThis,'fetch',async()=>new Response(reason,{status:400}));
+  for(const [message,expected] of [
+    ['Unsupported reading language',/Gateway does not support en-US/],
+    ['Speech provider rejected the request. Check provider configuration.',/Gemini rejected/],
+    ['Check input, configured model, provider, and voice',/speech settings/],
+    ['unknown',/Speech request refused/]
+  ]){
+    reason=message;
+    await assert.rejects(library.generate({...step,target:{...step.target,ml:'pot'}},base,s),expected);
+  }
+});

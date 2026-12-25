@@ -65,6 +65,12 @@ export class NumbersAudio{
   saved(playlist,base,settings){
     const steps=[];
     for(const step of playlist){
+      if(['demo','supplied'].includes(settings.source)){
+        const provider=settings.source==='demo'?'espeak-ng':'section-file';
+        const clip=this.clips.find(c=>c.provider===provider&&c.itemId===step.target.id&&c.text===step.target.ml&&c.gender===step.gender);
+        if(clip)steps.push({...step,clip});
+        continue;
+      }
       let clip;
       if(base?.kind==='service'&&['gemini','firebase'].includes(base.provider)&&base.model)
         clip=this.cached(step,base,settings);
@@ -112,7 +118,13 @@ export class NumbersAudio{
         throw Object.assign(Error('HTTP 429'),{status:429,delay:ms>0?ms:65000});
       }
       if(response.status===401)throw Error('Connect with your gateway access code in Connections & models, then try again.');
-      if(response.status===400&&step.target.language==='en')throw Error('The gateway rejected English speech. Update the Firebase gateway using the Numbers setup guide, then try again.');
+      if(response.status===400){
+        const reason=(await response.text()).trim();
+        if(reason==='Unsupported reading language')throw Error(`HTTP 400 · Gateway does not support ${locale}. Update the speech gateway using the Numbers setup guide. Saved clips are kept.`);
+        if(reason==='Check input, configured model, provider, and voice')throw Error('HTTP 400 · Gateway rejected the input or speech settings. Run Connect & check and verify the model and voice.');
+        if(reason.startsWith('Speech provider rejected the request'))throw Error('HTTP 400 · Gemini rejected the speech request. Check the model and voice in Connections & models. Saved clips are kept.');
+        throw Error(`HTTP 400 · Speech request refused for ${locale}. Check the gateway version and speech settings. Saved clips are kept.`);
+      }
       if(!response.ok)throw Error(`Speech returned HTTP ${response.status}. Completed recordings are saved; retry the range to resume. Check the gateway model and quota.`);
       if(!response.headers.get('content-type')?.startsWith('audio/'))throw Error('The speech service did not return audio.');
       blob=await response.blob();}

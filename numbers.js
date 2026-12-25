@@ -61,7 +61,7 @@ export const numberTargets=Object.fromEntries(numbers.flatMap(n=>['ml','en'].map
 export const DEFAULT_NUMBER_SETTINGS=Object.freeze({source:'service',requestGap:22,voices:'all',male:'Charon',female:'Kore',voicePause:.7,languagePause:1,numberPause:2,from:1,to:100});
 export function numberSettings(value={},limit=100){
   const result={...DEFAULT_NUMBER_SETTINGS,to:limit};
-  if(['device','saved'].includes(value.source))result.source=value.source;
+  if(['device','saved','supplied','demo'].includes(value.source))result.source=value.source;
   if([0,5,12,22,65].includes(value.requestGap))result.requestGap=value.requestGap;
   if(['both','male','female'].includes(value.voices))result.voices=value.voices;
   for(const key of ['male','female'])if(typeof value[key]==='string'&&value[key].length>0&&value[key].length<200)result[key]=value[key];

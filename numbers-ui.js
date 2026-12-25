@@ -1,3 +1,4 @@
+import {saveClip} from './audio-store.js';
 import {saveLocalFile} from './locations.js';
 import {numbers,numbersCSV,numberSettings,numberPlaylist,rangePlaylist} from './numbers.js';
 import {NumbersAudio,runNumberSequence,deviceVoices,numberProfile,checkStopped} from './numbers-audio.js';
@@ -29,8 +30,8 @@ function browserPanel(section){
     <div class="numbers-fields"><label>Go to entry<select id="entry-jump">${options(rows,1)}</select></label></div>
     <label><input type="checkbox" id="play-on-move"> Play when I move to another entry (may use speech quota)</label>
     <div id="entry-preview" aria-live="polite"></div>
-    <div class="numbers-actions">${['First','Previous','Next','Last'].map(label=>`<button class="button secondary" data-browse="${label}">${label}</button>`).join('')}</div>
-    <div class="numbers-actions"><button class="button primary" data-browse="play">Play entry</button>
+  <div class="numbers-actions">${['First','Previous','Next','Last'].map(label=>`<button class="button secondary" data-browse="${label}">${label}</button>`).join('')}</div>
+  <div class="numbers-actions"><button class="button primary" data-browse="play">Play entry</button>
     <button class="button secondary" data-browse="generate">Generate &amp; save entry</button>
     <button class="button secondary" data-browse="one-wav">Download entry WAV</button>
     <button class="button secondary" data-browse="stop" disabled>Stop</button>
@@ -44,7 +45,7 @@ function controls(section){
   const plural=section?'entries':'numbers';
   return `  <section class="panel numbers-controls" aria-labelledby="numbers-audio-heading"><h2 id="numbers-audio-heading">Listen &amp; save recordings</h2>
   <p>${name} and English. Play or generate clips once to save them on this device. Choose saved recordings only to avoid cloud requests.</p>
-  <form id="numbers-settings"><div class="numbers-fields"><label>Audio source<select name="source"><option value="service" ${s.source==='service'?'selected':''}>Gemini service &amp; saved recordings</option><option value="saved" ${s.source==='saved'?'selected':''}>Saved recordings only · offline</option><option value="device" ${s.source==='device'?'selected':''}>Device voices (read aloud)</option></select></label>
+  <form id="numbers-settings"><div class="numbers-fields"><label>Audio source<select name="source"><option value="service" ${s.source==='service'?'selected':''}>Gemini service &amp; saved recordings</option><option value="saved" ${s.source==='saved'?'selected':''}>Saved recordings only · offline</option><option value="supplied" ${s.source==='supplied'?'selected':''}>My supplied recordings · offline</option><option value="demo" ${s.source==='demo'?'selected':''}>Synthetic test recordings · offline</option><option value="device"  ${s.source==='device'?'selected':''}>Device voices (read aloud)</option></select></label>
   <label>Voices<select name="voices">${[['all','Both languages · four voices'],['both',name+' · both voices'],['male',name+' · male only'],['female',name+' · female only']].map(([key,label])=>`<option value="${key}" ${s.voices===key?'selected':''}>${label}</option>`).join('')}</select></label></div>
   <div class="numbers-fields"><label>First ${noun}<select name="from">${options(rows,s.from)}</select></label>
   <label>Last ${noun}<select name="to">${options(rows,s.to)}</select></label></div>
@@ -54,6 +55,12 @@ function controls(section){
   <details><summary>Pauses &amp; playback settings</summary><div class="numbers-fields">${[['voicePause','Between male & female',.2,5],['languagePause',`Between ${name} & English`,.2,5],['numberPause',`Between ${plural}`,.5,10]].map(([key,label,min,max])=>`<label>${label} (seconds)<input name="${key}" type="number" step="0.1" min="${min}" max="${max}" value="${s[key]}" required></label>`).join('')}</div><p>The pause between ${plural} must be longer than the other pauses.</p></details>
   <button class="text-button" type="submit">Save playback settings</button><p id="numbers-settings-status" role="status"></p></form>
   <p>Speaker icons on individual cards play one sound. Use Play entry for the selected voices or Play selected range for continuous playback.</p>
+  <fieldset id="supply"><legend>Supply your own recordings</legend>
+  <p>Choose one audio file per entry, starting at the first entry of the selected range. Files are sorted by name (1, 2, 10). Repeat for each voice you have. Playback skips missing voices.</p>
+  <label>Recording voice <select id="slot"><option>${name} male</option><option>${name} female</option><option>English male</option><option>English female</option></select></label>
+  <label>Choose recordings (up to 20 MB each) <input id="supply-files" type="file" multiple accept="audio/*"></label>
+  ${/^(numbers|(ml|fr)-(script|phonetics|words|grammar|constructions))$/.test(config.key)?'<p>Try navigation and playback with four synthetic voices. eSpeak NG pronunciation is unreviewed. Load once per section.</p><button type="button" class="button secondary" id="demo-load">Load test recordings</button>':''}
+  </fieldset>
   <div class="numbers-actions"><button class="button primary" data-numbers="play">Play selected range</button><button class="button secondary" data-numbers="generate">Generate &amp; save range / resume</button><button class="button secondary" data-numbers="stop" disabled>Stop</button><button class="button secondary" data-numbers="wav">Download range WAV</button><button class="button secondary" data-numbers="export">Export recordings ZIP</button><button class="button secondary" data-numbers="import">Import recordings ZIP</button><input type="file" accept=".zip,application/zip" id="numbers-import" hidden></div>
   <div class="audio-result"><p id="numbers-status" role="status" aria-live="polite">Loading saved recordings…</p>
   <a id="file-again" class="text-link" hidden></a><p id="numbers-saved"></p><p data-save-result="recordings"></p><a href="#connections" class="text-link">Choose local folders in Connections &amp; models</a></div>
@@ -161,7 +168,62 @@ export function setupNumbers({audio,notify},section){
     for(const button of root.querySelectorAll('button[data-numbers]'))button.disabled=button.dataset.numbers==='stop'?!stoppable:value;
     for(const input of form.elements)input.disabled=value;
     root.querySelector('#numbers-import').disabled=value;
+    root.querySelector('#supply').disabled=value;
   };
+  const picker=root.querySelector('#supply-files'),slot=root.querySelector('#slot');
+  async function supply(demo){
+    if(controller)return;
+    const task=controller=new AbortController(),files=Array.from(picker.files).sort((a,b)=>a.name.localeCompare(b.name,'en',{numeric:true}));
+    let written=0;
+    try{
+      const from=demo?1:Number(form.elements.from.value),to=demo?limit:from+files.length-1;
+      if(!demo&&!files.length)return;
+      if(to>limit)throw Error('Too many files. Choose fewer files or start earlier in the list.');
+      busy(true);clearDownload();say('Checking recordings…');
+      await loading;checkStopped(task.signal);
+      if(demo){
+        const response=await fetch('./data/test-audio/'+key+'.zip',{signal:task.signal});
+        if(!response.ok)throw Error('Could not load test recordings. Check your connection and try again.');
+        const blob=await response.blob();checkStopped(task.signal);
+        busy(true,false);
+        await library.import(blob);
+      }else{
+        const steps=plan(from,to,{voices:'all'}).filter((_,i)=>i%4===slot.selectedIndex);
+        const mapping=steps.map(({value,target},i)=>files[i].name+' → '+value+' · '+target.ml);
+        if(!confirm('Save '+slot.value+' recordings? Existing supplied files for these entries and this voice will be replaced.\n'+mapping.join('\n')))return say('Import cancelled.');
+        const context=new (globalThis.AudioContext||globalThis.webkitAudioContext)();
+        try{
+          for(const file of files){
+            checkStopped(task.signal);
+            if(!file.type.startsWith('audio/')||file.size>20*1024*1024)throw Error('Choose audio files up to 20 MB each. Check '+file.name);
+            try{await context.decodeAudioData(await file.arrayBuffer());}
+            catch{throw Error('Cannot decode '+file.name+'. Try MP3 or WAV.');}
+          }
+        }finally{await context.close();}
+        for(const [i,{target,gender}] of steps.entries()){
+          checkStopped(task.signal);
+          await saveClip(target,{provider:'section-file',model:'v1',voice:gender,gender,name:'Supplied · '+slot.value},files[i]);
+          written++;
+        }
+        await library.load();
+      }
+      if(!alive)return;
+      busy(false);
+      const fields=form.elements;
+      fields.source.value=demo?'demo':'supplied';fields.voices.value='all';
+      fields.from.value=from;fields.to.value=to;
+      save();toggle();showEntry(from);
+      say((demo?'Test recordings ready.':written+' files saved in this app.')+' Play the selected range or navigate entry by entry.');
+    }catch(error){
+      if(written)await library.load().catch(()=>{});
+      say(written+' files saved. '+(task.signal.aborted?'Stopped.':error.message));
+    }finally{
+      picker.value='';controller=null;
+      if(alive){busy(false);count();}
+    }
+  }
+  picker.onchange=()=>supply(false);
+  root.querySelector('#demo-load')?.addEventListener('click',()=>supply(true));
   async function operate(action,number,inline=false){
     if(controller)return;
     const task=new AbortController();controller=task;
@@ -175,8 +237,10 @@ export function setupNumbers({audio,notify},section){
       save();const s={...settings},from=number||s.from,to=number||s.to,selection=plan(from,to,s),profile={...base()};
       let playlist=selection;
       busy(true);await loading;checkStopped(task.signal);
-      if(['wav','one-wav','export'].includes(action)||s.source==='saved'&&action!=='generate'){
+      if(['wav','one-wav','export'].includes(action)||['saved','supplied','demo'].includes(s.source)&&action!=='generate'){
         playlist=library.saved(selection,profile,s);
+        if(!playlist.length&&s.source==='demo')throw Error('Load test recordings for this section first.');
+        if(!playlist.length&&s.source==='supplied')throw Error('Supply recordings for these entries and voices first.');
         if(!playlist.length)throw Error('No saved clips for these entries and voices. Generate & save with Gemini or import a recordings ZIP first.');
         if(playlist.length<selection.length&&action!=='play'&&action!=='one'&&
           !confirm(`Only ${playlist.length} of ${selection.length} clips are saved. Export just those clips, skipping missing voices and entries?`)){
