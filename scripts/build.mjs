@@ -8,6 +8,7 @@ await cp(`${root}vendor`,`${root}dist/vendor`,{recursive:true});
 await cp(`${root}assets`,`${root}dist/assets`,{recursive:true});
 await cp(`${root}data`,`${root}dist/data`,{recursive:true});
 await mkdir(`${root}dist/docs`);
+await copyFile(`${root}docs/AUDIO-QUEUE.md`,`${root}dist/docs/AUDIO-QUEUE.md`);
 await copyFile(`${root}docs/NUMBERS.md`,`${root}dist/docs/NUMBERS.md`);
 await copyFile(`${root}docs/CONTENT.md`,`${root}dist/docs/CONTENT.md`);
 await copyFile(`${root}docs/PROVIDERS.html`,`${root}dist/docs/PROVIDERS.html`);

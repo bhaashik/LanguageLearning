@@ -51,19 +51,23 @@ export async function handleSpeech(req,res,url,{env=process.env,fetcher=fetch,re
     const result=await fetcher(remote,{method:'POST',headers:remoteHeaders,body:JSON.stringify(body),redirect:'error',signal:AbortSignal.timeout(40000)});
     if(!result.ok){res.writeHead(result.status,{...headers,'Content-Type':'text/plain'}).end('Speech provider rejected the request. Check provider configuration.');return true;}
     if(cfg.provider==='gemini'){
-      const response=await result.json(),candidate=response.candidates?.[0];
-      if(candidate?.finishReason!=='STOP'||response.promptFeedback?.blockReason)throw Error('Incomplete Gemini audio');
-      const parts=candidate.content?.parts?.filter(p=>p.inlineData)||[];if(!parts.length)throw Error('No Gemini audio');
-      let size=0;const chunks=parts.map(p=>{
-        const {mimeType,data}=p.inlineData;
-        if(typeof mimeType!=='string'||!/^audio\/(?:L16|pcm)(?:;|$)/i.test(mimeType)||!/(?:^|;)\s*rate=24000(?:;|$)/i.test(mimeType)||typeof data!=='string'||!data.length||!/^[A-Za-z0-9+/]+=*$/.test(data))throw Error('Unsupported Gemini PCM');
-        const pcm=Buffer.from(data,'base64');size+=pcm.length;if(size>20*1024*1024-44)throw Error('Audio exceeds file limit');return pcm;
-      });
-      const wav=pcmToWav(Buffer.concat(chunks));res.writeHead(200,{...headers,'Content-Type':'audio/wav'}).end(wav);return true;
+      const wav=geminiWav(await result.json());res.writeHead(200,{...headers,'Content-Type':'audio/wav'}).end(wav);return true;
     }
     const type=result.headers.get('content-type');if(!type?.startsWith('audio/'))throw Error('Provider did not return audio');
     if(Number(result.headers.get('content-length'))>20*1024*1024)throw Error('Audio exceeds file limit');
     const audio=await result.arrayBuffer();if(audio.byteLength>20*1024*1024)throw Error('Audio exceeds file limit');
     res.writeHead(200,{...headers,'Content-Type':type}).end(Buffer.from(audio));return true;
   }catch{res.writeHead(502,{...headers,'Content-Type':'text/plain'}).end('Speech request failed. Check the server-side provider configuration.');return true;}
+}
+
+export function geminiWav(response){
+  const candidate=response.candidates?.[0];
+  if(candidate?.finishReason!=='STOP'||response.promptFeedback?.blockReason)throw Error('Incomplete Gemini audio');
+  const parts=candidate.content?.parts?.filter(p=>p.inlineData)||[];if(!parts.length)throw Error('No Gemini audio');
+  let size=0;const chunks=parts.map(p=>{
+    const {mimeType,data}=p.inlineData;
+    if(typeof mimeType!=='string'||!/^audio\/(?:L16|pcm)(?:;|$)/i.test(mimeType)||!/(?:^|;)\s*rate=24000(?:;|$)/i.test(mimeType)||typeof data!=='string'||!data.length||!/^[A-Za-z0-9+/]+=*$/.test(data))throw Error('Unsupported Gemini PCM');
+    const pcm=Buffer.from(data,'base64');size+=pcm.length;if(size>20*1024*1024-44)throw Error('Audio exceeds file limit');return pcm;
+  });
+  return pcmToWav(Buffer.concat(chunks));
 }

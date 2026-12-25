@@ -27,3 +27,7 @@ desktop/out/
 firebase/functions/lib/
 firebase/.firebase/
 firebase/functions/.secret.local
+
+/recordings/
+/recording-plans/
+/Bhaasa-audio-runner.zip

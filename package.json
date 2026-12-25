@@ -5,6 +5,10 @@
   "type": "module",
   "description": "Offline-first Malayalam and French language learning",
   "scripts": {
+    "audio:generate": "node scripts/audio-run.mjs generate",
+    "audio:resume": "node scripts/audio-run.mjs resume",
+    "audio:status": "node scripts/audio-run.mjs status",
+    "audio:verify": "node scripts/audio-run.mjs verify",
     "dev": "node scripts/serve.mjs",
     "start": "node scripts/serve.mjs",
     "build": "node scripts/build.mjs",

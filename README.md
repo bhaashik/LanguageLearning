@@ -34,6 +34,10 @@ npm run dev
 
 The development server uses port 4173 (`PORT` overrides it). Any static HTTP server also serves the core app; HTTPS or localhost is required for installation, offline caching, and microphone access. Do not open `index.html` through `file://`.
 
+## Malayalam Sounds recording queue
+
+Run `node scripts/audio-start.mjs` to generate the 52 Malayalam and English clips outside the learning app. The [recording queue guide](docs/AUDIO-QUEUE.md) covers credentials, request budgets, resumable generation and ZIP import. Build a portable runner with `node scripts/package-audio-runner.mjs`.
+
 ## Numbers 1–100
 
 **Numbers 1–100** adds a Malayalam–English list with digits, Malayalam script, broad IPA, extended IAST, and plain Roman glosses. Listen in Malayalam male/female and English male/female voices, with adjustable pauses. Generate recordings once through the saved Gemini/Firebase speech connection, reuse them offline, and export individual-number or range WAV files with the pauses included, or a ZIP of separate clips. The full written list downloads as CSV. Playback settings show their local save time. See [Numbers and gateway setup](docs/NUMBERS.md), including the separate Firebase gateway update needed for English speech. Synthetic pronunciation needs speaker review; no generated recordings are bundled with the app.
