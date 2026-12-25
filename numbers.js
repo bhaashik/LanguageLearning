@@ -74,7 +74,7 @@ export function numberSettings(value={},limit=100){
 export function numberPlaylist(from,to,settings={}){
   return rangePlaylist(numberPairs,from,to,settings);
 }
-const numberPairs=numbers.map(n=>[numberTargets[`number-ml-${n.value}`],numberTargets[`number-en-${n.value}`]]);
+export const numberPairs=numbers.map(n=>[numberTargets[`number-ml-${n.value}`],numberTargets[`number-en-${n.value}`]]);
 export function sectionPairs(items){
   return items.map(item=>{
     const text=item.meaning;

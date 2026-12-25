@@ -27,15 +27,25 @@ export function numberProfile(base,step,settings){
   if(settings.male===settings.female)throw Error('Choose two different male and female voices.');
   return {...base,voice:step.voice,gender:step.gender,name:`${step.target.section} · ${step.gender} · ${step.voice}`};
 }
-function playFile(blob,signal){
+function playFile(blob,signal,transport){
   checkStopped(signal);
   return new Promise((resolve,reject)=>{
     const url=URL.createObjectURL(blob),audio=new Audio(url);let finished=false;
-    const finish=error=>{if(finished)return;finished=true;clearTimeout(timer);audio.onended=audio.onerror=null;signal?.removeEventListener('abort',stop);audio.pause();audio.removeAttribute('src');audio.load();URL.revokeObjectURL(url);error?reject(error):resolve();};
+    const finish=error=>{if(finished)return;finished=true;if(transport)transport.player=null;clearTimeout(timer);audio.onended=audio.onerror=null;signal?.removeEventListener('abort',stop);audio.pause();audio.removeAttribute('src');audio.load();URL.revokeObjectURL(url);error?reject(error):resolve();};
     const stop=()=>finish(abortError());
-    const timer=setTimeout(()=>finish(Error('Audio playback timed out. Try this entry again.')),90000);
+    let timer;
+    const arm=()=>{clearTimeout(timer);timer=setTimeout(()=>finish(Error('Audio playback timed out. Try this entry again.')),90000);};
+    arm();
+    if(transport){
+      audio.playbackRate=transport.speed;
+      audio.ontimeupdate=()=>{if(!finished&&!audio.paused)arm();};
+      transport.player={
+        pause(){clearTimeout(timer);audio.pause();},
+        resume(){arm();audio.play().catch(finish);}
+      };
+    }
     audio.onended=()=>finish();audio.onerror=()=>finish(Error('This saved audio could not play. Try another browser or import a different recording.'));
-    signal?.addEventListener('abort',stop,{once:true});audio.play().catch(finish);
+    signal?.addEventListener('abort',stop,{once:true});audio.play().catch(e=>{if(!transport?.paused)finish(e);});
   });
 }
 export async function deviceVoices(){
@@ -137,7 +147,7 @@ export class NumbersAudio{
   }
   async play(step,base,settings,signal,report){
     if(settings.source==='device')return deviceSpeak(step,settings,signal);
-    const blob=await this.generate(step,base,settings,signal,report);checkStopped(signal);await playFile(blob,signal);
+    const blob=await this.generate(step,base,settings,signal,report);checkStopped(signal);await playFile(blob,signal,settings.transport);
   }
   async export(playlist,base,settings){
     const clips=playlist.map(step=>step.clip||this.cached(step,base,settings));

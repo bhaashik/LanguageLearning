@@ -140,7 +140,7 @@ with sync_playwright() as p:
     page.screenshot(path=str(OUT/'numbers-phone.png'),full_page=False)
     # Offline shell and both-language saved playback survive a reload.
     page.wait_for_function('navigator.serviceWorker.controller !== null',timeout=20000)
-    page.wait_for_function("async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith('-v31'));}")
+    page.wait_for_function("async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith('-v32'));}")
     ctx.set_offline(True);page.reload();expect(page.locator('.number-card')).to_have_count(100)
     set_range(page,1,2);action(page,'play');expect(page.locator('#numbers-status')).to_contain_text('Finished numbers 1–2',timeout=15000);assert len(calls)==before
     ctx.set_offline(False)

@@ -84,3 +84,15 @@ html[data-native] .toast{bottom:calc(22px + env(safe-area-inset-bottom,0px))}htm
 #file-again[hidden]{display:none}
 @media(max-width:520px){.entry-browser .button{flex:1 1 40%;padding:.55rem}.numbers-fields{grid-template-columns:minmax(0,1fr)}}
 .save-location{border-top:1px solid var(--line);margin-top:1rem;padding-top:1rem}.save-location h3{margin-top:0}[data-save-result]{overflow-wrap:anywhere;font-weight:600;color:var(--ink)}#entry-status{font-weight:600;color:var(--green)}
+
+.studio fieldset,.studio input,.studio select{min-width:0;max-width:100%}
+.studio fieldset{border:0;padding:0;margin:1rem 0}
+.studio summary{cursor:pointer;font-weight:700}
+.studio label{display:grid;gap:.35rem;min-width:0}
+.studio .segment{display:grid;grid-template-columns:auto minmax(10rem,2fr) repeat(2,minmax(5rem,1fr));align-items:center;gap:.6rem;padding:1rem 0;border-top:1px solid #84989066}
+.segment .numbers-actions{grid-column:1/-1}
+.studio button:not(.button){color:inherit;background:transparent;border:1px solid #849890;border-radius:.6rem;padding:.5rem .8rem;cursor:pointer}
+.studio button:disabled{opacity:.45}
+.studio input,.studio select{padding:.55rem;border:1px solid #849890;border-radius:.5rem;font:inherit}
+#segments{max-height:60vh;overflow:auto;margin:1rem 0}
+@media(max-width:620px){.studio .segment{grid-template-columns:repeat(2,minmax(0,1fr))}}

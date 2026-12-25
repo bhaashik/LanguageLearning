@@ -1,21 +1,24 @@
 import {saveClip} from './audio-store.js';
 import {saveLocalFile} from './locations.js';
 import {numbers,numbersCSV,numberSettings,numberPlaylist,rangePlaylist} from './numbers.js';
-import {NumbersAudio,runNumberSequence,deviceVoices,numberProfile,checkStopped} from './numbers-audio.js';
+import {NumbersAudio,runNumberSequence,deviceVoices,numberProfile,checkStopped,pause} from './numbers-audio.js';
 import {AudioLibrary} from './audio.js';
 import {exportFile,nativeBridge} from './platform.js';
 function course(section){
   const pairs=section?.pairs,limit=pairs?.length??100;
   const key=section?.key??'numbers';
   return {
-    limit,key,KEY:`bhaasa.${key}.v1`,lang:pairs?.[0][0].language??'ml',
+    library:section?.library,limit,key,KEY:`bhaasa.${key}.v1`,lang:pairs?.[0][0].language??'ml',
     name:section?.name??'Malayalam',noun:section?'entry':'number',
     plan:pairs?(from,to,s)=>rangePlaylist(pairs,from,to,s):numberPlaylist
   };
 }
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function loadSettings({KEY,limit}){
-  try{return numberSettings(JSON.parse(localStorage.getItem(KEY))||{},limit);}catch{return numberSettings({},limit);}
+function loadSettings({KEY,limit,library}){
+  let settings=numberSettings({},limit);
+  try{settings=numberSettings(JSON.parse(localStorage.getItem(KEY))||{},limit);}catch{}
+  if(library&&!['supplied','saved','demo'].includes(settings.source))settings.source='supplied';
+  return settings;
 }
 function entries(section){
   return section?section.pairs.map(([item,en])=>({...item,english:en.ml})):
@@ -29,6 +32,9 @@ function browserPanel(section){
   return `<section class="panel entry-browser" aria-label="Browse entries">
     <div class="numbers-fields"><label>Go to entry<select id="entry-jump">${options(rows,1)}</select></label></div>
     <label><input type="checkbox" id="play-on-move"> Play when I move to another entry (may use speech quota)</label>
+    ${section?.library?`<div class="numbers-actions"><label>Saved playback speed <select id="speed"><option value=".75">0.75×</option><option selected value="1">1×</option><option value="1.25">1.25×</option></select></label>
+      <label>Repeats per entry <select id="repeats"><option>1</option><option>2</option><option>3</option></select></label>
+      <button id="hold" disabled class="button secondary">Pause</button></div>`:''}
     <div id="entry-preview" aria-live="polite"></div>
   <div class="numbers-actions">${['First','Previous','Next','Last'].map(label=>`<button class="button secondary" data-browse="${label}">${label}</button>`).join('')}</div>
   <div class="numbers-actions"><button class="button primary" data-browse="play">Play entry</button>
@@ -71,7 +77,7 @@ export function sectionAudio(section){
   const rows=section.pairs.map(([item,en],i)=>`<li><span lang="${item.language}">${esc(item.ml)}</span> · ${esc(en.ml)}
     <button class="text-button" data-numbers="one" data-number="${i+1}">Listen to ${i+1}</button>
     <button class="text-button" data-numbers="one-wav" data-number="${i+1}">Download WAV</button></li>`).join('');
-  return `${browserPanel(section)}<details class="panel numbers-notes" id="numbers-section"><summary>Listen &amp; save recordings · ${esc(section.label)} (${section.pairs.length})</summary>
+  return `${browserPanel(section)}<details class="panel numbers-notes" id="numbers-section" ${section.library?'open':''}><summary>Listen &amp; save recordings · ${esc(section.label)} (${section.pairs.length})</summary>
     ${section.script?'<p>English voices read the Roman guides. Synthesized sounds for isolated forms may vary.</p>':''}
     <details class="range-index"><summary>View numbered list and listen to individual entries</summary><ol>${rows}</ol></details>
     ${controls(section)}</details>`;
@@ -93,7 +99,15 @@ export function setupNumbers({audio,notify},section){
   const panel=document.querySelector('.entry-browser'),jump=panel.querySelector('#entry-jump'),rows=entries(section);
   const entryStatus=panel.querySelector('#entry-status');
   const link=root.querySelector('#file-again');
-  let current=settings.from,stoppable=false;
+  let current=settings.from,stoppable=false,transport=null,pendingMove=null;
+  const hold=panel.querySelector('#hold');
+  if(hold)hold.onclick=()=>{
+    if(!transport)return;
+    transport.paused=!transport.paused;
+    if(transport.paused)transport.player?.pause();
+    else transport.player?.resume();
+    hold.textContent=transport.paused?'Resume':'Pause';
+  };
   function showEntry(value){
     current=Math.max(1,Math.min(limit,value));
     jump.value=String(current);
@@ -102,12 +116,33 @@ export function setupNumbers({audio,notify},section){
       <h2 lang="${lang}">${esc(row.ml)}</h2>
       <strong>${esc(row.english)}</strong>
       <p>${esc([row.roman!==row.english?row.roman:'',row.ipa,row.title,row.body,row.note].filter(Boolean).join(' · '))}</p>
-      ${section?`<a class="text-link" href="#item/${esc(row.id)}">Explore entry</a>`:`<a class="text-link" href="#number-${current}" data-browse="details">View number card</a>`}`;
-    for(const button of panel.querySelectorAll('button')){
-      const action=button.dataset.browse;
-      button.disabled=action==='stop'?!stoppable:!!controller||(['First','Previous'].includes(action)&&current===1)||(['Next','Last'].includes(action)&&current===limit);
+      ${section?.key==='numbers'?'<a href="#numbers">Numbers course</a>':section?`<a class="text-link" href="#item/${esc(row.id)}">Explore entry</a>`:`<a class="text-link" href="#number-${current}" data-browse="details">View number card</a>`}`;
+    if(section?.library){
+      const slots=plan(current,current,{...settings,voices:'all'});
+      const available=library.saved(slots,connection.active,settings);
+      const bar=document.createElement('div');
+      bar.className='numbers-actions';
+      slots.forEach(step=>{
+        const button=document.createElement('button');
+        const ready=available.some(s=>s.gender===step.gender&&s.target.id===step.target.id);
+        button.className='button secondary';
+        button.textContent=(ready?'▶ ':'')+(step.target.language===lang?name:'English')+' '+step.gender+(ready?'':' · missing');
+        button.disabled=!ready||!!controller;
+        button.onclick=()=>operate('one',current,true,step);
+        bar.append(button);
+      });
+      panel.querySelector('#entry-preview').append(bar);
     }
-    jump.disabled=!!controller;
+    for(const button of panel.querySelectorAll('button[data-browse]')){
+      const action=button.dataset.browse;
+      button.disabled=action==='stop'?!stoppable:(!!controller&&!(transport&&['First','Previous','Next','Last'].includes(action)))||(['First','Previous'].includes(action)&&current===1)||(['Next','Last'].includes(action)&&current===limit);
+    }
+    jump.disabled=!!controller&&!transport;
+    if(hold){
+      hold.disabled=!transport;
+      if(!transport)hold.textContent='Pause';
+      for(const el of panel.querySelectorAll('#speed,#repeats'))el.disabled=!!controller;
+    }
   }
   showEntry(current);
   const say=text=>{
@@ -142,6 +177,7 @@ export function setupNumbers({audio,notify},section){
   const base=()=>connection.active;
   const count=()=>{
     if(!alive)return;
+    if(section?.library)showEntry(current);
     const all=plan(1,limit,settings),selected=plan(settings.from,settings.to,settings);
     const matching=library.saved(all,base(),settings).length;
     const available=library.saved(selected,base(),settings).length;
@@ -224,7 +260,7 @@ export function setupNumbers({audio,notify},section){
   }
   picker.onchange=()=>supply(false);
   root.querySelector('#demo-load')?.addEventListener('click',()=>supply(true));
-  async function operate(action,number,inline=false){
+  async function operate(action,number,inline=false,single=null){
     if(controller)return;
     const task=new AbortController();controller=task;
     clearDownload();
@@ -234,10 +270,10 @@ export function setupNumbers({audio,notify},section){
     }
     let position='';
     try{
-      save();const s={...settings},from=number||s.from,to=number||s.to,selection=plan(from,to,s),profile={...base()};
+      save();const s={...settings},from=number||s.from,to=number||s.to,selection=single?[single]:plan(from,to,s),profile={...base()};
       let playlist=selection;
       busy(true);await loading;checkStopped(task.signal);
-      if(['wav','one-wav','export'].includes(action)||['saved','supplied','demo'].includes(s.source)&&action!=='generate'){
+      if(single||['wav','one-wav','export'].includes(action)||['saved','supplied','demo'].includes(s.source)&&action!=='generate'){
         playlist=library.saved(selection,profile,s);
         if(!playlist.length&&s.source==='demo')throw Error('Load test recordings for this section first.');
         if(!playlist.length&&s.source==='supplied')throw Error('Supply recordings for these entries and voices first.');
@@ -250,20 +286,44 @@ export function setupNumbers({audio,notify},section){
       const describe=step=>`${step.value} · ${step.target.ml} · ${step.target.language===lang?name:'English'} · ${step.gender}`;
       const report=message=>say(position+' · '+message);
       if(action==='play'||action==='one'){
+        if(single)s.source='saved';
         if(s.source==='service')numberProfile(profile,playlist[0],s);
         else if(s.source==='device')for(const code of new Set(playlist.map(step=>step.target.language))){
           if(s.voices==='male'||s.voices==='female')continue;
           if(!s[code+'Male']||!s[code+'Female']||s[code+'Male']===s[code+'Female'])throw Error(`Choose two different ${code===lang?name:'English'} device voices and assign male and female.`);
         }
         audio.stopPlayback();
-        await runNumberSequence(playlist,{signal:task.signal,onStep:(step,i,total)=>{
+        if(hold&&playlist.every(step=>step.clip)){
+          transport=s.transport={speed:Number(panel.querySelector('#speed').value),paused:false};
+          const repeats=Number(panel.querySelector('#repeats').value);
+          if(repeats>1&&!single){
+            const groups=new Map();
+            for(const step of playlist){
+              if(!groups.has(step.value))groups.set(step.value,[]);
+              groups.get(step.value).push(step);
+            }
+            playlist=Array.from(groups.values()).flatMap(group=>Array.from({length:repeats},(_,i)=>
+              group.map((step,j)=>i<repeats-1&&j===group.length-1?{...step,pauseAfter:s.numberPause}:step)).flat());
+          }
+          showEntry(current);
+        }
+        await runNumberSequence(playlist,{signal:task.signal,
+          wait:transport?async(seconds,signal)=>{
+            let ms=Math.round(seconds*1000);
+            while(ms>0||transport.paused){
+              const slice=ms>0?Math.min(ms,50):50;
+              await pause(slice/1000,signal);
+              if(!transport.paused)ms-=slice;
+            }
+          }:pause,onStep:(step,i,total)=>{
           if(current!==step.value)showEntry(step.value);
           position=`Playing ${i+1}/${total} · ${describe(step)}`;say(position);
         },play:async(step,signal)=>{
           await library.play(step,profile,s,signal,message=>{count();report(message);});
           say(position);
         }});
-        say(`Finished ${section?'entries':'numbers'} ${from}–${to}. Played ${playlist.length} of ${selection.length} clips.`);
+        if(transport&&playlist.length>selection.length) say(`Finished ${playlist.length} clips including repeats.`);
+        else say(`Finished ${section?'entries':'numbers'} ${from}–${to}. Played ${playlist.length} of ${selection.length} clips.`);
       }else if(action==='generate'){
         if(s.source!=='service')throw Error('Choose Gemini service & saved recordings as the audio source to generate new clips.');
         for(const [index,step] of playlist.entries()){
@@ -290,11 +350,21 @@ export function setupNumbers({audio,notify},section){
         say(`WAV ready · ${playlist.length} clips with pauses. ${result}`);
       }
     }catch(error){say(task.signal.aborted?'Stopped. Completed recordings are saved.':(position?position+' · ':'')+error.message);}
-    finally{if(controller===task)controller=null;if(alive){busy(false);count();}if(audio===connection)await audio.refresh().catch(()=>{});}
+    finally{
+      transport=null;
+      if(controller===task)controller=null;
+      if(alive){
+        busy(false);count();
+        if(pendingMove!==null){
+          const next=pendingMove;pendingMove=null;browse(next);
+        }
+      }
+      if(audio===connection)await audio.refresh().catch(()=>{});}
   }
   const onClick=e=>{const button=e.target.closest('[data-numbers]');if(!button)return;const action=button.dataset.numbers;if(action==='import'){say('Choose a recordings ZIP from this section. Existing clips are kept.');root.querySelector('#numbers-import').click();return;}
     if(action==='list')void exportFile(new Blob([numbersCSV()],{type:'text/csv;charset=utf-8'}),'bhaasa-numbers-1-100.csv').catch(error=>say(error.message));else if(action==='stop')stop();else if(action==='voices')refreshVoices().catch(e=>say(e.message));else void operate(action,Number(button.dataset.number)||undefined);};
   function browse(value){
+    if(transport){pendingMove=value;stop();return;}
     showEntry(value);
     if(panel.querySelector('#play-on-move').checked)void operate('one',current,true);
   }
@@ -304,7 +374,7 @@ export function setupNumbers({audio,notify},section){
     if(!action)return;
     e.preventDefault();
     if(action==='stop'){stop();return;}
-    if(controller)return;
+    if(controller&&!transport)return;
     if(action==='details'){document.getElementById('number-'+current).scrollIntoView();return;}
     const move={First:1,Previous:current-1,Next:current+1,Last:limit};
     if(Object.hasOwn(move,action)){browse(move[action]);return;}
@@ -339,5 +409,13 @@ export function setupNumbers({audio,notify},section){
   root.addEventListener('click',onClick);root.addEventListener('change',onChange);form.addEventListener('submit',onSubmit);
   globalThis.speechSynthesis?.addEventListener('voiceschanged',refreshVoices);
   const visibility=()=>{if(document.hidden)stop();};document.addEventListener('visibilitychange',visibility);
-  return {pause:stop,cleanup(){alive=false;clearDownload();stop();root.removeEventListener('click',onClick);root.removeEventListener('change',onChange);form.removeEventListener('submit',onSubmit);document.removeEventListener('visibilitychange',visibility);globalThis.speechSynthesis?.removeEventListener('voiceschanged',refreshVoices);}};
+  async function useSupplied(){
+    await library.load();
+    if(!alive)return;
+    const fields=form.elements;
+    fields.source.value='supplied';fields.voices.value='all';
+    fields.from.value=1;fields.to.value=limit;
+    save();toggle();showEntry(1);say('Supplied recordings ready for offline playback.');
+  }
+  return {pause:stop,useSupplied,cleanup(){alive=false;clearDownload();stop();root.removeEventListener('click',onClick);root.removeEventListener('change',onChange);form.removeEventListener('submit',onSubmit);document.removeEventListener('visibilitychange',visibility);globalThis.speechSynthesis?.removeEventListener('voiceschanged',refreshVoices);}};
 }

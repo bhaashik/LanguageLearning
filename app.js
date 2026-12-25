@@ -1,3 +1,5 @@
+import {collection,sections as recordingSections} from './recording-plan.js';
+import {studio,setupStudio} from './studio.js';
 import {saveLocalFile,showReceipts,copyRecording} from './locations.js';
 import {backupPanel,setupBackup} from './backup.js';
 import {catalog,language,languageInfo,LANGUAGES} from './catalog.js';
@@ -73,7 +75,7 @@ const icons={
   search:'<circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/>',
   download:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>'
 };
-icons.numbers=icons.words;icons.phonetics=icons.sound;icons.audio=icons.sound;icons.speaking=icons.sound;icons.constructions=icons.grammar;icons.feedback=icons.grammar;icons.connections=icons.grammar;
+icons.numbers=icons.words;icons.phonetics=icons.sound;icons.library=icons.audio=icons.sound;icons.speaking=icons.sound;icons.constructions=icons.grammar;icons.feedback=icons.grammar;icons.connections=icons.grammar;
 function icon(name,cls='') {return `<svg class="icon ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]||icons.learn}</svg>`;}
 function toast(message) {$('#toast').textContent=message;$('#toast').classList.add('visible'); clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('#toast').classList.remove('visible'),4500);}
 let restoring=false;
@@ -122,7 +124,7 @@ function recap(){
 }
 
 function shell(content,section) {
-  const nav=[['learn','Learn'],['script','Writing system'],['phonetics',`Sounds of ${languageInfo.name}`],['words','Words & phrases'],['numbers','Numbers 1–100'],['grammar','Grammar'],['constructions','Useful constructions'],['speaking','Speak & listen'],['review','Practice'],['audio','Voices & recordings'],['connections','Connections & models'],['progress','Your progress'],['feedback','Give feedback']];
+  const nav=[['learn','Learn'],['script','Writing system'],['phonetics',`Sounds of ${languageInfo.name}`],['words','Words & phrases'],['numbers','Numbers 1–100'],['grammar','Grammar'],['constructions','Useful constructions'],['speaking','Speak & listen'],['review','Practice'],['library','Audio Library'],['audio','Voices & recordings'],['connections','Connections & models'],['progress','Your progress'],['feedback','Give feedback']];
   return `<a class="skip" href="#main">Skip to content</a>
   <aside class="sidebar">
     <a class="brand" href="#learn" aria-label="Bhaasa home"><img src="./assets/icon.svg" alt="" width="38" height="38"><span>Bhaasa<small>A LITTLE, EVERY DAY</small></span></a>
@@ -291,6 +293,8 @@ function render(focus=false) {
   numbersCleanup();numbersCleanup=()=>{};numbersPause=()=>{};
   const [page,id]=route().split('/');
   let content,section=page;
+  const topic=Object.hasOwn(recordingSections,id)?id:'phonetics';
+  const group=page==='library'?collection(catalog,language,topic):null;
   switch(page) {
     case 'learn':content=dashboard();break;
     case 'script':content=scriptPage();break;
@@ -300,6 +304,9 @@ function render(focus=false) {
     case 'constructions':content=constructionsPage(units,id,{linguistic,playButton,progress,languageName:languageInfo.name});break;
     case 'speaking':content=speakingPage(id);break;
     case 'phonetics':content=phoneticsPage();break;
+    case 'library':
+      content=pageHeading('RECORDINGS','Audio Library','Prepare a script, split a recording or browse saved voices. Change course language in the main menu.')+studio(group,topic)+sectionAudio(group);
+      break;
     case 'audio':if(id&&audioTargets[id])audioTargetId=id;content=audioPage(audio,audioTargets,audioTargetId);break;
     case 'lesson':section='learn';content=lessonPage(id);break;
     case 'item':section=byId[id]?.kind==='construction'?'constructions':['word','phrase'].includes(byId[id]?.kind)?'words':'script';content=itemPage(id);break;
@@ -314,13 +321,18 @@ function render(focus=false) {
   const list=recordingList(page,id);
   if(list){
     const heading=$('#main > .page-heading')||$('#main > .construction-rule');
-    heading.insertAdjacentHTML('afterend',sectionAudio(list));
+    heading.insertAdjacentHTML('afterend',(id?'':'<a class="text-link" href="#library/'+page+'">Audio Library · scripts and continuous recordings</a>')+sectionAudio(list));
   }
   showReceipts();
   document.body.dataset.route=route();
   if(page==="progress")setupBackup(()=>{savePosition();if(!storageOK)throw Error("Progress could not be saved. Check available storage.");},value=>{restoring=value;});
-  document.title=`${({learn:'Learn',numbers:'Numbers 1–100',script:'Writing system',words:'Words & phrases',grammar:'Grammar',phonetics:`Sounds of ${languageInfo.name}`,constructions:'Useful constructions',speaking:'Speak & listen',audio:'Voices & recordings',lesson:'Lesson',item:'Explore & write',review:'Practice',progress:'Your progress',feedback:'Give feedback',connections:'Connections & models',about:'About'})[page]||'Learn'} · Bhaasa`;
-  if(page==='numbers'||list){const control=setupNumbers({audio,notify:toast},list);numbersCleanup=control.cleanup;numbersPause=control.pause;}
+  document.title=`${({learn:'Learn',numbers:'Numbers 1–100',script:'Writing system',words:'Words & phrases',grammar:'Grammar',phonetics:`Sounds of ${languageInfo.name}`,constructions:'Useful constructions',speaking:'Speak & listen',library:'Audio Library',audio:'Voices & recordings',lesson:'Lesson',item:'Explore & write',review:'Practice',progress:'Your progress',feedback:'Give feedback',connections:'Connections & models',about:'About'})[page]||'Learn'} · Bhaasa`;
+  if(page==='numbers'||list||group){
+    const control=setupNumbers({audio,notify:toast},group||list);
+    const editor=group&&setupStudio(group,control);
+    numbersCleanup=()=>{editor?.cleanup();control.cleanup();};
+    numbersPause=()=>{editor?.stop();control.pause();};
+  }
   if(page==='connections')connectionsCleanup=setupConnections({audio,language,languageName:languageInfo.name,notify:toast});
   if(page==='feedback'){const control=setupFeedback(language);feedbackCleanup=control.cleanup;feedbackPause=control.pause;}
   if(page==='item'&&byId[id]&&$('#writing-canvas'))setupCanvas(byId[id]);

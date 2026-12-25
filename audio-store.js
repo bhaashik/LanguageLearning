@@ -23,16 +23,27 @@ function db(){
 export async function listClips(){const d=await db();return new Promise((resolve,reject)=>{const tx=d.transaction('clips');const r=tx.objectStore('clips').getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
 export async function deleteClip(key){const d=await db();return new Promise((resolve,reject)=>{const tx=d.transaction('clips','readwrite');tx.objectStore('clips').delete(key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}
 export async function saveClip(target,profile,blob,origin='file') {
-  if(!blob.size||blob.size>20*1024*1024||!/^audio\//.test(blob.type))throw Error('Choose an audio file smaller than 20 MB.');
-  const d=await db(),key=clipKey(target,profile);
-  const clip=await new Promise((resolve,reject)=>{
-    const tx=d.transaction('clips','readwrite'),store=tx.objectStore('clips');let saved;
-    const previous=store.get(key);
-    previous.onsuccess=()=>{const now=Date.now();saved={key,language:target.language||'ml',section:target.section,scope:target.kind,itemId:target.id,text:target.ml,provider:profile.provider,model:profile.model,voice:profile.voice,gender:profile.gender||'unspecified',profileName:profile.name,origin,mime:blob.type,blob,createdAt:previous.result?.createdAt||now,updatedAt:now,revision:(previous.result?.revision||0)+1};store.put(saved);};
-    tx.oncomplete=()=>resolve(saved);tx.onerror=()=>reject(Error('Could not save audio. Storage may be full; export a backup and free some space.'));
+  return (await saveClips([{target,profile,blob,origin}]))[0];
+}
+// Commit a reviewed recording as one unit, including when storage runs out.
+export async function saveClips(rows){
+  for(const {blob} of rows)if(!blob.size||blob.size>20*1024*1024||!/^audio\//.test(blob.type))throw Error('Choose audio clips smaller than 20 MB.');
+  const d=await db(),saved=[];
+  await new Promise((resolve,reject)=>{
+    const tx=d.transaction('clips','readwrite'),store=tx.objectStore('clips');
+    tx.oncomplete=resolve;
+    tx.onabort=()=>reject(Error('Could not save audio. Check available storage.'));
+    rows.forEach(({target,profile,blob,origin='file'},i)=>{
+      const key=clipKey(target,profile),previous=store.get(key);
+      previous.onsuccess=()=>{
+        const now=Date.now();
+        saved[i]={key,language:target.language||'ml',section:target.section,scope:target.kind,itemId:target.id,text:target.ml,provider:profile.provider,model:profile.model,voice:profile.voice,gender:profile.gender||'unspecified',profileName:profile.name,origin,mime:blob.type,blob,createdAt:previous.result?.createdAt||now,updatedAt:now,revision:(previous.result?.revision||0)+1};
+        store.put(saved[i]);
+      };
+    });
   });
-  if(profile.provider!=='espeak-ng')await recordingCopy?.(clip);
-  return clip;
+  for(const clip of saved)if(clip.provider!=='espeak-ng')await recordingCopy?.(clip);
+  return saved;
 }
 const slug=value=>String(value).replace(/[^a-zA-Z0-9_.-]+/g,'_').slice(0,100)||'default';
 export async function exportAudio(clips){
