@@ -73,3 +73,14 @@ html[data-native] .toast{bottom:calc(22px + env(safe-area-inset-bottom,0px))}htm
 #numbers-section>.page-heading{display:block}#numbers-section>.page-heading>.text-button{margin-top:1rem}
 .range-index ol{max-height:20rem;overflow:auto;padding-inline-start:3rem}.range-index li{padding:.4rem;border-bottom:1px solid var(--line)}.range-index .text-button{margin-inline-start:.6rem}
 .transfer{margin-bottom:1.5rem}.transfer p{max-width:72ch;line-height:1.6;margin:.75rem 0}.transfer dialog{margin:auto;width:min(92vw,30rem);padding:1.5rem;border:1px solid var(--line);border-radius:1rem;color:inherit;background:var(--paper,#fff)}.transfer dialog::backdrop{background:#15211aaa}.transfer dialog input{display:block;width:100%;margin:.4rem 0 1rem;padding:.75rem;font:inherit;border:1px solid #969e93;border-radius:.5rem}
+.entry-browser{margin-bottom:1rem;overflow-wrap:anywhere}
+.entry-browser .numbers-fields{margin-top:0}
+.entry-browser h2{font-size:1.5rem;line-height:1.6;margin:.25rem 0}
+.entry-browser p{margin:.5rem 0;color:var(--muted)}
+.entry-browser .button:disabled,.numbers-actions .button:disabled{opacity:.5;cursor:default}
+.numbers-fields label,.numbers-fields select{min-width:0}
+.audio-result{border-left:3px solid var(--ink);padding:.6rem 1rem;background:var(--paper);overflow-wrap:anywhere}
+.audio-result p{margin:.25rem 0}
+#file-again[hidden]{display:none}
+@media(max-width:520px){.entry-browser .button{flex:1 1 40%;padding:.55rem}.numbers-fields{grid-template-columns:minmax(0,1fr)}}
+.save-location{border-top:1px solid var(--line);margin-top:1rem;padding-top:1rem}.save-location h3{margin-top:0}[data-save-result]{overflow-wrap:anywhere;font-weight:600;color:var(--ink)}#entry-status{font-weight:600;color:var(--green)}

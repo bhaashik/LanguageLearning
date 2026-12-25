@@ -1,5 +1,7 @@
 import {packZip,unpackZip} from './zip.js';
 import {isNativeApp,isPagesApp,isPagesGateway,isMobileBrowser} from './platform.js';
+let recordingCopy;
+export function onRecordingSaved(callback){recordingCopy=callback;}
 export const clipKey=(target,profile)=>JSON.stringify([target.language||'ml',target.section,target.kind,target.id,profile.provider,profile.model,profile.voice]);
 export function validateEndpoint(value) {
   if(typeof value!=='string'||!value.trim())throw Error('Enter your gateway address in Connections & models. Cloud OCR, speech, and model discovery need a reachable server.');
@@ -23,12 +25,14 @@ export async function deleteClip(key){const d=await db();return new Promise((res
 export async function saveClip(target,profile,blob,origin='file') {
   if(!blob.size||blob.size>20*1024*1024||!/^audio\//.test(blob.type))throw Error('Choose an audio file smaller than 20 MB.');
   const d=await db(),key=clipKey(target,profile);
-  return new Promise((resolve,reject)=>{
+  const clip=await new Promise((resolve,reject)=>{
     const tx=d.transaction('clips','readwrite'),store=tx.objectStore('clips');let saved;
     const previous=store.get(key);
     previous.onsuccess=()=>{const now=Date.now();saved={key,language:target.language||'ml',section:target.section,scope:target.kind,itemId:target.id,text:target.ml,provider:profile.provider,model:profile.model,voice:profile.voice,gender:profile.gender||'unspecified',profileName:profile.name,origin,mime:blob.type,blob,createdAt:previous.result?.createdAt||now,updatedAt:now,revision:(previous.result?.revision||0)+1};store.put(saved);};
     tx.oncomplete=()=>resolve(saved);tx.onerror=()=>reject(Error('Could not save audio. Storage may be full; export a backup and free some space.'));
   });
+  await recordingCopy?.(clip);
+  return clip;
 }
 const slug=value=>String(value).replace(/[^a-zA-Z0-9_.-]+/g,'_').slice(0,100)||'default';
 export async function exportAudio(clips){

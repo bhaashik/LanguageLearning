@@ -1,3 +1,5 @@
+import {locationPanel,setupLocations} from './locations.js';
+import {createCredentials} from './backup.js';
 import {firebaseSettingsPanel,setupFirebaseSettings} from './firebase-settings-ui.js';
 import {settingsStatusPanel,setupSettingsStatus} from './settings-status.js';
 import {FIREBASE_MODELS,FIREBASE_VOICES,firebaseModel} from './firebase-client.js';
@@ -22,6 +24,7 @@ export function connectionsPage(languageName){return `<div id="connections-page"
 <p id="connection-access-status" class="section-note" role="status"></p><p id="connection-base-status" class="section-note" role="status">Connect &amp; check discovers and saves the three services together. It reads configuration only; no drawing, text or recording is sent for generation.</p></section>
 <div class="gateway-service-grid">${[['ocr','Handwriting · OCR'],['tts','Listening · TTS'],['asr','Speaking · ASR']].map(([kind,label])=>`<section class="panel gateway-service"><h2>${label}</h2><p id="connection-${kind}-summary" role="status" aria-live="polite" data-state="idle">Not checked in this session.</p></section>`).join('')}</div>
 ${settingsStatusPanel()}
+${locationPanel()}
 <details id="connection-advanced" class="panel connection-advanced"><summary>Advanced: providers, models, device voices and direct Firebase</summary>
 <p>Use these controls for individual connections, device voices, imported recordings, or direct Firebase AI Logic. The gateway connection above does not need a Firebase web API key or Gemini API key.</p>
 <div class="button-row"><button type="button" class="button secondary" id="connection-fill">Fill the three gateway addresses</button><button type="button" class="button secondary" id="connection-access-save">Save access for this session</button></div>
@@ -33,6 +36,7 @@ ${firebaseSettingsPanel()}<p class="section-note">Your gateway must allow this a
 
 export function setupConnections({audio,language,languageName,notify}){
   const root=document.querySelector('#connections-page'),$=selector=>root.querySelector(selector),kinds=['ocr','tts','asr'];
+  setupLocations(root,createCredentials);
   const fields=Object.fromEntries(kinds.map(kind=>[kind,Object.fromEntries(['provider','models','endpoint','model','discover','save','status'].map(id=>[id,$(`#connection-${kind}-${id}`)]))]));
   const saveStatus=setupSettingsStatus(root,language);
   const firebaseCleanup=setupFirebaseSettings(root,saveStatus);

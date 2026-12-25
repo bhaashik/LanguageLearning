@@ -1,10 +1,11 @@
+import {saveLocalFile,showReceipts,copyRecording} from './locations.js';
 import {backupPanel,setupBackup} from './backup.js';
 import {catalog,language,languageInfo,LANGUAGES} from './catalog.js';
 import {STORAGE_KEY as MALAYALAM_STORAGE_KEY, LEGACY_STORAGE_KEY, emptyProgress, validateProgress, recordAnswer, dueItems, shuffle, answerFor, choicesFor, finishLesson, ensureSession, startSession, sectionScores, updateWriting,recordTrace,recordHandwritingRecognition} from './learning.js';
 import {glossLegend} from './linguistics.js';
 import {AudioLibrary} from './audio.js';
 import {audioPage} from './audio-ui.js';
-import {validateEndpoint} from './audio-store.js';
+import {validateEndpoint,onRecordingSaved} from './audio-store.js';
 import {defaultOpenAIVoice} from './speech-presets.js';
 import {tracingPanel,createTracingPad} from './tracing-pad.js';
 import {featureGlossary} from './phonetics.js';
@@ -17,6 +18,7 @@ import {connectionsPage,setupConnections} from './connections-ui.js';
 import {numberTargets,sectionPairs} from './numbers.js';
 import {numbersPage,setupNumbers,sectionAudio} from './numbers-ui.js';
 import {gatewayJSON} from './gateway.js';
+onRecordingSaved(copyRecording);
 const {vowels,consonants,signs,chillus,conjuncts,scriptItems,writingItems,syllableBases,syllablePatterns,syllableForms,words,phrases,grammarItems,phoneticsItems,soundTopics,sections,lessons,allItems,byId,units,constructionItems}=catalog;
 const STORAGE_KEY=language==='ml'?MALAYALAM_STORAGE_KEY:'bhaasa.progress.fr.v2';
 const canTrace=language==='ml';
@@ -314,6 +316,7 @@ function render(focus=false) {
     const heading=$('#main > .page-heading')||$('#main > .construction-rule');
     heading.insertAdjacentHTML('afterend',sectionAudio(list));
   }
+  showReceipts();
   document.body.dataset.route=route();
   if(page==="progress")setupBackup(()=>{savePosition();if(!storageOK)throw Error("Progress could not be saved. Check available storage.");},value=>{restoring=value;});
   document.title=`${({learn:'Learn',numbers:'Numbers 1–100',script:'Writing system',words:'Words & phrases',grammar:'Grammar',phonetics:`Sounds of ${languageInfo.name}`,constructions:'Useful constructions',speaking:'Speak & listen',audio:'Voices & recordings',lesson:'Lesson',item:'Explore & write',review:'Practice',progress:'Your progress',feedback:'Give feedback',connections:'Connections & models',about:'About'})[page]||'Learn'} · Bhaasa`;
@@ -390,7 +393,7 @@ async function handleAudioClick(button){
       case 'generate':await audio.generate(target,true,true);toast('Generated audio saved. The previous clip for this identity has been replaced if present.');break;
       case 'record':await audio.startRecording(target);break;
       case 'stop':audio.stopRecording();break;
-      case 'export':await download(await audio.export($('#audio-export-scope')?.value||'all',target),`bhaasa-${languageInfo.name.toLowerCase()}-audio.zip`);break;
+      case 'export':await saveLocalFile('recordings',await audio.export($('#audio-export-scope')?.value||'all',target),`bhaasa-${languageInfo.name.toLowerCase()}-audio.zip`);break;
       case 'discover':{
         try{
         const endpoint=$('#voice-form').elements.endpoint.value;

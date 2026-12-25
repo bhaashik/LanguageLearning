@@ -58,10 +58,12 @@ export function numberTarget(value,language='ml'){
   return {id:`number-${language}-${n.value}`,language,kind:'number',section:'numbers',title:`${n.digits} · ${language==='ml'?'Malayalam':'English'}`,ml:language==='ml'?n.ml:n.english,roman:language==='ml'?n.iast:n.english};
 }
 export const numberTargets=Object.fromEntries(numbers.flatMap(n=>['ml','en'].map(l=>{const t=numberTarget(n.value,l);return [t.id,t];})));
-export const DEFAULT_NUMBER_SETTINGS=Object.freeze({source:'service',male:'Charon',female:'Kore',voicePause:.7,languagePause:1,numberPause:2,from:1,to:100});
+export const DEFAULT_NUMBER_SETTINGS=Object.freeze({source:'service',requestGap:22,voices:'all',male:'Charon',female:'Kore',voicePause:.7,languagePause:1,numberPause:2,from:1,to:100});
 export function numberSettings(value={},limit=100){
   const result={...DEFAULT_NUMBER_SETTINGS,to:limit};
-  if(value.source==='device')result.source='device';
+  if(['device','saved'].includes(value.source))result.source=value.source;
+  if([0,5,12,22,65].includes(value.requestGap))result.requestGap=value.requestGap;
+  if(['both','male','female'].includes(value.voices))result.voices=value.voices;
   for(const key of ['male','female'])if(typeof value[key]==='string'&&value[key].length>0&&value[key].length<200)result[key]=value[key];
   for(const key of ['voicePause','languagePause'])if(Number.isFinite(value[key])&&value[key]>=.2&&value[key]<=5)result[key]=value[key];
   if(Number.isFinite(value.numberPause)&&value.numberPause>=.5&&value.numberPause<=10)result.numberPause=value.numberPause;
@@ -91,7 +93,16 @@ export function rangePlaylist(pairs,from,to,settings={}){
       playlist.push({target,value,gender:'female',voice:s.female,pauseAfter:target===original?s.languagePause:value===to?0:s.numberPause});
     }
   }
-  return playlist;
+  if(s.voices==='all')return playlist;
+  return withPauses(playlist.filter(step=>step.target.language!=='en'&&(s.voices==='both'||step.gender===s.voices)),s);
+}
+export function withPauses(steps,s){
+  return steps.map((step,i)=>{
+    const next=steps[i+1];
+    const pauseAfter=!next?0:next.value!==step.value?s.numberPause:
+      next.target.language!==step.target.language?s.languagePause:s.voicePause;
+    return {...step,pauseAfter};
+  });
 }
 export function numbersCSV(){
   const rows=[['Number','Malayalam digits','English','Malayalam','IPA','IAST','Plain Roman','IAST gloss','Roman gloss','Meaning gloss'],...numbers.map(n=>[n.digits,n.malayalamDigits,n.english,n.ml,n.ipa,n.iast,n.roman,n.gloss.map(g=>g.iast).join('-'),n.gloss.map(g=>g.roman).join('-'),n.gloss.map(g=>g.meaning).join('-')])];

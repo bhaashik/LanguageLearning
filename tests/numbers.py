@@ -33,6 +33,7 @@ def gateway(route):
     assert data['voice'] in ('Charon','Kore') and data['language'] in ('ml-IN','fr-FR','en-US')
     if hold:held.append(route);return
     if failure and data['language']=='en-US':
+        headers.update({'Retry-After':'2','Access-Control-Expose-Headers':'Retry-After'})
         failure=False;route.fulfill(status=429,body='fixture quota error',headers=headers);return
     route.fulfill(content_type='audio/wav',body=AUDIO,headers=headers)
 
@@ -40,7 +41,9 @@ def connect(page):
     page.evaluate("""async ({base,token})=>{const g=await import('./gateway.js');g.saveGatewayConnection(base,token,{remember:true});} """,{'base':GATEWAY,'token':ACCESS})
 
 def set_range(page,start,end):
-    page.locator('[name=from]').fill(str(start));page.locator('[name=to]').fill(str(end));page.locator('[name=to]').blur()
+    page.locator('[name=requestGap]').select_option('0')
+    page.locator('[name=from]').select_option(str(start))
+    page.locator('[name=to]').select_option(str(end))
 
 def action(page,name):page.locator(f'[data-numbers="{name}"]').click()
 
@@ -54,6 +57,17 @@ with sync_playwright() as p:
     expect(page.locator('h1')).to_have_text('Numbers 1–100');expect(page.locator('.number-card')).to_have_count(100)
     expect(page.locator('#number-100')).to_contain_text('one hundred');expect(page.locator('#number-91')).to_contain_text('തൊണ്ണൂറ്റിയൊന്ന്')
     expect(page.locator('#numbers-status')).to_contain_text('Ready')
+    expect(page.locator('[name=requestGap]')).to_have_value('22')
+    expect(page.locator('[name=from] option').first).to_contain_text('ഒന്ന്')
+    for move,value in [('Last',100),('Previous',99),('First',1),('Next',2)]:
+        page.locator(f'[data-browse="{move}"]').click()
+        expect(page.locator('#entry-jump')).to_have_value(str(value))
+    assert not calls
+    page.locator('[data-browse=range]').click()
+    expect(page.locator('[name=from]')).to_have_value('2')
+    expect(page.locator('[name=to]')).to_have_value('2')
+    action(page,'wav')
+    expect(page.locator('#numbers-status')).to_contain_text('No saved clips')
     set_range(page,1,2)
     page.locator('#numbers-settings summary').click()
     for key,value in [('voicePause','.2'),('languagePause','.3'),('numberPause','.5')]:page.locator(f'[name={key}]').fill(value)
@@ -80,7 +94,8 @@ with sync_playwright() as p:
     # A quota error preserves completed Malayalam clips; retry generates just the missing six.
     set_range(page,3,4);failure=True;action(page,'generate');expect(page.locator('#numbers-status')).to_contain_text('HTTP 429')
     expect(page.locator('#numbers-saved')).to_contain_text('10 of 400');before=len(calls)
-    action(page,'generate');expect(page.locator('#numbers-status')).to_contain_text('Saved all 8');assert len(calls)-before==6
+    expect(page.locator('[data-numbers=stop]')).to_be_enabled()
+    expect(page.locator('#numbers-status')).to_contain_text('Saved all 8',timeout=10000);assert len(calls)-before==6
     # Stop aborts an outstanding request and prevents subsequent voices/numbers.
     set_range(page,5,6);hold=True;action(page,'generate');expect(page.locator('#numbers-status')).to_contain_text('Saving 1/8')
     page.wait_for_timeout(200);action(page,'stop');expect(page.locator('#numbers-status')).to_contain_text('Stopped')
@@ -89,6 +104,33 @@ with sync_playwright() as p:
         try:route.abort()
         except Exception:pass
     held.clear();hold=False;page.wait_for_timeout(200);assert len(calls)==before
+    # Allow only one new request, interrupt pacing, and export the available clip.
+    page.reload()
+    expect(page.locator('#numbers-status')).to_contain_text('Ready')
+    page.select_option('[name=requestGap]','22')
+    page.click('[data-browse=generate]')
+    expect(page.locator('#entry-status')).to_contain_text('Waiting for the next request')
+    page.click('[data-browse=stop]')
+    expect(page.locator('#entry-status')).to_contain_text('Stopped')
+    assert len(calls)==before+1
+    before=len(calls)
+    page.once('dialog',lambda dialog:dialog.accept())
+    with page.expect_download() as partial:action(page,'wav')
+    with wave.open(str(partial.value.path())) as wav:assert wav.getnframes()==1200
+    page.select_option('[name=source]','saved')
+    action(page,'play')
+    expect(page.locator('#numbers-status')).to_contain_text('Played 1 of 8')
+    assert len(calls)==before
+    page.select_option('[name=source]','service')
+    page.select_option('[name=voices]','male')
+    page.select_option('[name=source]','saved')
+    page.check('#play-on-move')
+    page.click('[data-browse=First]')
+    expect(page.locator('#entry-status')).to_contain_text('Played 1 of 1')
+    assert len(calls)==before
+    page.uncheck('#play-on-move')
+    page.select_option('[name=voices]','all')
+    page.select_option('[name=source]','service')
     # Navigation cancels playback. All hundred cards fit desktop, tablet and phone widths.
     set_range(page,1,2);action(page,'play');page.locator('a[href="#words"]').first.click();expect(page.locator('body')).to_have_attribute('data-route','words')
     page.goto(BASE+'#numbers')
@@ -98,7 +140,7 @@ with sync_playwright() as p:
     page.screenshot(path=str(OUT/'numbers-phone.png'),full_page=False)
     # Offline shell and both-language saved playback survive a reload.
     page.wait_for_function('navigator.serviceWorker.controller !== null',timeout=20000)
-    page.wait_for_function("async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith('-v28'));}")
+    page.wait_for_function("async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith('-v29'));}")
     ctx.set_offline(True);page.reload();expect(page.locator('.number-card')).to_have_count(100)
     set_range(page,1,2);action(page,'play');expect(page.locator('#numbers-status')).to_contain_text('Finished numbers 1–2',timeout=15000);assert len(calls)==before
     ctx.set_offline(False)
@@ -119,7 +161,8 @@ with sync_playwright() as p:
     # Backups restore all four variants in a new device store, and work from the French UI.
     other=browser.new_context(accept_downloads=True);seed(other);other.route(GATEWAY+'/**',gateway)
     q=other.new_page();q.on('pageerror',lambda e:errors.append(str(e)));q.goto(BASE+'#numbers');connect(q)
-    q.locator('#numbers-import').set_input_files(backup);expect(q.locator('#numbers-status')).to_contain_text('Imported 8');expect(q.locator('#numbers-saved')).to_contain_text('8 of 400')
+    with q.expect_file_chooser() as chooser:action(q,'import')
+    chooser.value.set_files(backup);expect(q.locator('#numbers-status')).to_contain_text('Imported 8');expect(q.locator('#numbers-saved')).to_contain_text('8 of 400')
     q.locator('#language-choice').select_option('fr');q.wait_for_function("document.querySelector('#language-choice')?.value==='fr'");q.goto(BASE+'#numbers');expect(q.locator('.number-card')).to_have_count(100);expect(q.locator('#number-1')).to_contain_text('ഒന്ന്');expect(q.locator('#numbers-saved')).to_contain_text('8 of 400')
     with q.expect_download() as download:action(q,'list')
     assert len(download.value.path().read_text(encoding='utf-8-sig').splitlines())==101
@@ -138,7 +181,10 @@ with sync_playwright() as p:
         tab.reload()
         for section in ('script','phonetics','words','grammar','constructions'):
             tab.goto(BASE+'#'+section)
+            tab.click('[data-browse=Next]')
+            expect(tab.locator('#entry-jump')).to_have_value('2')
             tab.locator('#numbers-section > summary').click()
+            assert tab.locator('[name=to] option').last.inner_text().split(' · ')[1]
             size=tab.locator('.range-index li').count()
             assert size>1
             expect(tab.locator('[name=to]')).to_have_value(str(size))

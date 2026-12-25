@@ -82,14 +82,22 @@ function checkClip(clip){
     ![section,scope,itemId,clip.provider,clip.model,clip.voice,clip.text].every(s=>typeof s==='string')||
     key!==clipKey({language,section,kind:scope,id:itemId},clip))throw Error('Invalid recording in backup.');
 }
-export async function createBackup(password,report=()=>{}){
+const credentialKeys=[gateway,'bhaasa.firebase.web.v1'];
+export function createCredentials(password){
+  return createBackup(password,()=>{},true);
+}
+export async function createBackup(password,report=()=>{},credentialsOnly=false){
   if(password.length<10)throw Error('Choose a password of at least 10 characters.');
-  const settings=snapshot(),clips=await listClips();
+  const settings=snapshot(),clips=credentialsOnly?[]:await listClips();
+  if(credentialsOnly){
+    for(const key of Object.keys(settings))if(!credentialKeys.includes(key)&&key!=='bhaasa.language')delete settings[key];
+    if(!credentialKeys.some(key=>settings[key]))throw Error('No saved credentials. Connect with Remember on this device enabled first.');
+  }
   checkSettings(settings);
   const records=clips.map(({blob,...meta})=>({...meta,size:blob.size}));
   records.forEach(checkClip);
   const salt=crypto.getRandomValues(new Uint8Array(16)),key=await fileKey(password,salt);
-  const manifest=encoder.encode(JSON.stringify({settings,records,created:new Date().toISOString()}));
+  const manifest=encoder.encode(JSON.stringify({settings,records,credentialsOnly,created:new Date().toISOString()}));
   if(manifest.length+16>maxManifest)throw Error('Backup information exceeds 32 MB.');
   const encrypted=await crypto.subtle.encrypt(algorithm(0),key,manifest);
   const length=new DataView(new ArrayBuffer(4));
@@ -114,7 +122,7 @@ export async function readBackup(file,password,report=()=>{}){
     try{return await crypto.subtle.decrypt(algorithm(index),key,bytes);}
     catch{throw Error('Incorrect password or damaged backup. Nothing was restored.');}
   }
-  const {settings,records,created}=JSON.parse(new TextDecoder().decode(await read(0,length)));
+  const {settings,records,created,credentialsOnly}=JSON.parse(new TextDecoder().decode(await read(0,length)));
   checkSettings(settings);
   if(!Array.isArray(records)||!Number.isFinite(Date.parse(created)))throw Error('Invalid backup details.');
   records.forEach(checkClip);
@@ -125,7 +133,11 @@ export async function readBackup(file,password,report=()=>{}){
     report(`Checking recording ${i+1} of ${records.length}…`);
     clips.push({...meta,blob:new Blob([await read(i+1,size+16)],{type:meta.mime})});
   }
-  return {settings,clips,created};
+  if(credentialsOnly){
+    delete settings['bhaasa.language'];
+    if(clips.length||Object.keys(settings).some(key=>!credentialKeys.includes(key)))throw Error('Invalid credentials file.');
+  }
+  return {settings,clips,created,credentialsOnly};
 }
 
 async function prepareMerge(backup,report){
@@ -211,7 +223,7 @@ export function setupBackup(beforeExport,setRestoring){
           },{addOnly:merging});
         }
         catch(error){setRestoring(false);throw error;}
-        try{sessionStorage.setItem('bhaasa.transfer.result',merging?
+        try{sessionStorage.setItem('bhaasa.transfer.result',ready.credentialsOnly?'Credentials restored. Go to Connections & models and choose Connect & check.':merging?
           `Merged progress and added ${ready.clips.length} recordings. Create a new backup to take the combined library to another device.`:
           `Backup restored with ${ready.clips.length} recordings. Check your progress and voices in each language.`);}catch{}
         location.reload();
@@ -222,6 +234,7 @@ export function setupBackup(beforeExport,setRestoring){
         report('Checking backup…');
         if(merging)beforeExport();
         const backup=await readBackup(file,pass.value,report);
+        if(merging&&backup.credentialsOnly)throw Error('Use Restore backup for a credentials file.');
         ready=merging?await prepareMerge(backup,report):backup;
         pass.value='';
         pass.parentElement.hidden=true;
@@ -232,6 +245,7 @@ export function setupBackup(beforeExport,setRestoring){
           return;
         }
         find('transfer-info').textContent=`Backup from ${new Date(ready.created).toLocaleString()} · ${ready.clips.length} recordings. This replaces matching settings, connections, language progress and recordings. Other recordings stay. Back up this device first if you need its progress. Bhaasa will reload.`;
+        if(ready.credentialsOnly)find('transfer-info').textContent='Restore saved connection credentials only? Matching credentials will be replaced. Progress, recordings and your selected language stay unchanged.';
         go.textContent='Restore now';
         report('');
       }else{

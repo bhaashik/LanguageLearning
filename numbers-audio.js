@@ -2,7 +2,7 @@ import {clipKey,listClips,saveClip,exportAudio,importAudio,validateEndpoint} fro
 import {firebaseClient} from './firebase-client.js';
 import {gatewayHeaders,requestTimeout} from './gateway.js';
 import {nativeBridge} from './platform.js';
-import {numberTargets} from './numbers.js';
+import {numberTargets,withPauses} from './numbers.js';
 
 const abortError=()=>new DOMException('Stopped','AbortError');
 export function checkStopped(signal){if(signal?.aborted)throw abortError();}
@@ -62,29 +62,74 @@ export class NumbersAudio{
   constructor(targets=numberTargets){this.targets=targets;this.clips=[];}
   async load(){this.clips=(await listClips()).filter(c=>this.targets[c.itemId]?.language===c.language);}
   cached(step,base,settings){const key=clipKey(step.target,numberProfile(base,step,settings));return this.clips.find(c=>c.key===key&&c.text===step.target.ml);}
-  async generate(step,base,settings,signal){
-    checkStopped(signal);const existing=this.cached(step,base,settings);if(existing)return existing.blob;
+  saved(playlist,base,settings){
+    const steps=[];
+    for(const step of playlist){
+      let clip;
+      if(base?.kind==='service'&&['gemini','firebase'].includes(base.provider)&&base.model)
+        clip=this.cached(step,base,settings);
+      clip??=this.clips.find(c=>c.itemId===step.target.id&&c.text===step.target.ml&&c.voice===step.voice);
+      if(clip)steps.push({...step,clip});
+    }
+    return withPauses(steps,settings);
+  }
+  async waitUntil(deadline,reason,signal,report){
+    while(Date.now()<deadline){
+      const remaining=deadline-Date.now();
+      report(reason+' · '+Math.ceil(remaining/1000)+' s remaining. Stop keeps saved clips.');
+      await pause(Math.min(1,remaining/1000),signal);
+    }
+  }
+  async generate(step,base,settings,signal,report=()=>{}){
+    checkStopped(signal);
+    if(step.clip)return step.clip.blob;
+    const existing=this.cached(step,base,settings);
+    if(existing)return existing.blob;
+    for(let attempt=0;attempt<2;attempt++){
+      const next=Math.max((this.lastRequest||0)+settings.requestGap*1000,this.retryAt||0);
+      if(next>Date.now())await this.waitUntil(next,attempt?'HTTP 429 · waiting to retry once':'Waiting for the next request',signal,report);
+      checkStopped(signal);
+      this.lastRequest=Date.now();
+      report(attempt?'Retrying once…':'Requesting audio…');
+      try{return await this.request(step,base,settings,signal);}
+      catch(error){
+        if(error.status!==429)throw error;
+        this.retryAt=Date.now()+error.delay;
+        if(attempt||error.delay>120000)throw Error('HTTP 429 · rate or quota limit. Check your Gemini quota and resume later. Completed clips are saved.');
+      }
+    }
+  }
+  async request(step,base,settings,signal){
     const p=numberProfile(base,step,settings);let blob;
     const locale={ml:'ml-IN',fr:'fr-FR',en:'en-US'}[step.target.language];
     if(p.provider==='firebase')blob=await firebaseClient.speech(step.target.ml,{model:p.model,voice:p.voice,language:locale,signal});
     else{
       const endpoint=validateEndpoint(p.endpoint),request=requestTimeout(signal,45000);
       try{const response=await fetch(endpoint,{method:'POST',headers:gatewayHeaders(endpoint,{'Content-Type':'application/json','Accept':'audio/*'}),redirect:'error',signal:request.signal,body:JSON.stringify({input:step.target.ml,language:locale,provider:p.provider,model:p.model,voice:p.voice,response_format:'mp3'})});
+      if(response.status===429){
+        const wait=response.headers.get('retry-after');
+        const ms=wait&&/^\d+$/.test(wait)?Number(wait)*1000:Date.parse(wait)-Date.now();
+        throw Object.assign(Error('HTTP 429'),{status:429,delay:ms>0?ms:65000});
+      }
       if(response.status===401)throw Error('Connect with your gateway access code in Connections & models, then try again.');
       if(response.status===400&&step.target.language==='en')throw Error('The gateway rejected English speech. Update the Firebase gateway using the Numbers setup guide, then try again.');
       if(!response.ok)throw Error(`Speech returned HTTP ${response.status}. Completed recordings are saved; retry the range to resume. Check the gateway model and quota.`);
       if(!response.headers.get('content-type')?.startsWith('audio/'))throw Error('The speech service did not return audio.');
-      blob=await response.blob();}finally{request.cleanup();}
+      blob=await response.blob();}
+      catch(error){
+        if(request.expired())throw Error('Speech request timed out after 45 seconds. Check the connection and resume to retry missing clips.');
+        throw error;
+      }finally{request.cleanup();}
     }
     checkStopped(signal);const clip=await saveClip(step.target,p,blob,'generated');this.clips.push(clip);return blob;
   }
-  async play(step,base,settings,signal){
+  async play(step,base,settings,signal,report){
     if(settings.source==='device')return deviceSpeak(step,settings,signal);
-    const blob=await this.generate(step,base,settings,signal);checkStopped(signal);await playFile(blob,signal);
+    const blob=await this.generate(step,base,settings,signal,report);checkStopped(signal);await playFile(blob,signal);
   }
   async export(playlist,base,settings){
-    const clips=playlist.map(step=>this.cached(step,base,settings));
-    if(clips.some(c=>!c))throw Error('Generate the selected range first. All four recordings per entry are needed for this export.');
+    const clips=playlist.map(step=>step.clip||this.cached(step,base,settings));
+    if(clips.some(c=>!c))throw Error('Generate the missing recordings or export a smaller range.');
     if(clips.reduce((sum,c)=>sum+c.blob.size,0)>100*1024*1024)throw Error('Export a smaller range to keep the backup under 100 MB.');
     return exportAudio(clips);
   }
@@ -93,7 +138,7 @@ export class NumbersAudio{
     const context=new (globalThis.AudioContext||globalThis.webkitAudioContext)(),segments=[];
     try{
       for(const step of playlist){
-        checkStopped(signal);const clip=this.cached(step,base,settings);if(!clip)throw Error('Generate the selected range first, then download its recording.');
+        checkStopped(signal);const clip=step.clip||this.cached(step,base,settings);if(!clip)throw Error('Generate the selected range first, then download its recording.');
         const audio=await context.decodeAudioData(await clip.blob.arrayBuffer());
         const length=Math.ceil(audio.duration*24000),samples=new Float32Array(length);
         for(let i=0;i<length;i++){

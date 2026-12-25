@@ -70,3 +70,23 @@ test('section audio preserves original targets and includes the last writing for
   assert.throws(()=>rangePlaylist(pairs,1,limit+1));
   assert.equal(numberSettings({frMale:'voice'},6).frMale,'voice');
 });
+
+test('single-voice and bilingual selections keep only appropriate pauses',()=>{
+  const single=numberPlaylist(7,8,{voices:'female'});
+  assert.deepEqual(single.map(s=>[s.target.language,s.gender,s.pauseAfter]),[['ml','female',2],['ml','female',0]]);
+  const pair=numberPlaylist(7,8,{voices:'both'});
+  assert.deepEqual(pair.map(s=>s.pauseAfter),[.7,2,.7,0]);
+  assert.equal(numberSettings({requestGap:-1}).requestGap,22);
+});
+
+test('quota retries are bounded and stopping a pacing wait sends no new request',async()=>{
+  const library=new NumbersAudio(),step=numberPlaylist(1,1)[0],s=numberSettings({requestGap:0});
+  const profile={kind:'service',provider:'gemini',model:'tts'};
+  let requests=0;
+  library.request=async()=>{requests++;throw Object.assign(Error('quota'),{status:429,delay:1});};
+  await assert.rejects(library.generate(step,profile,s),/HTTP 429/);
+  assert.equal(requests,2);
+  const controller=new AbortController();
+  await assert.rejects(library.generate(step,profile,numberSettings(),controller.signal,()=>controller.abort()),{name:'AbortError'});
+  assert.equal(requests,2);
+});

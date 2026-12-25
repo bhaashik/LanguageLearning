@@ -214,6 +214,14 @@ The native speech gateway also supports Gemini audio generation. Set `BHAASA_TTS
 
 Each stored clip has a language, section, level, stable content ID, provider, model, voice, source, exact text, timestamps, and revision. Changing a model or voice keeps a separate collection. Renaming a profile does not invalidate its recordings. Audio for changed content text is not reused automatically.
 
+### Choose where local files go
+
+In **Connections & models → Local save locations**, desktop Chrome and Edge can remember two folder choices. The app still uses its browser storage for normal use. Choose private folders. A timestamped confirmation shows the folder name and filename after the app reads the file back and checks the contents. If permission expires, choose the folder again. The browser hides the absolute path. Browsers without directory access use Downloads or the share sheet for manual exports. Verify the file there.
+
+- **Credentials**. Connect with **Remember on this device** enabled, choose a credentials folder, then use **Save encrypted credentials** with a separate file password. Repeat after changing the credentials. The file contains remembered gateway access and any saved Firebase web credentials. Session-only codes, provider environment files, learning data and recordings are excluded. Load it with **Your progress → Restore backup**, then **Connect & check**. The Gemini gateway does not require Direct Firebase settings.
+- **Recordings**. Selecting this folder opts in to unencrypted file copies of newly generated, recorded and individually imported clips. WAV and audio ZIP exports use this folder too. Export existing or restored clips using **Voices & recordings → Export audio library (ZIP)**. Folder copies survive deletion in the app. Disconnecting the folder stops future copies.
+- These folders are local to the device. Full encrypted course backups still use the regular download or share flow.
+
 ### Move both languages to another device
 
 Open **Your progress → Create backup** in the app where your data lives. Choose a strong password of at least 10 characters, confirm it and save the encrypted `.bhaasa` file. Keep the password separately. Bhaasa cannot recover it. The file includes both courses’ progress and writing practice, saved app settings, remembered connection credentials, and every saved recording including English. Session-only codes, native browser preferences, server files such as `providers.env`, and feedback drafts and reports stay on the source device.

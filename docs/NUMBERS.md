@@ -6,14 +6,20 @@ Use **Download the full list (CSV)** for a spreadsheet containing all 100 entrie
 
 ## Listening and recordings
 
-The order is **Malayalam male → Malayalam female → English male → English female → next number**. Defaults are 0.7 seconds between voices, 1 second between languages, and 2 seconds between numbers. The last number has no trailing pause. Adjust these in playback settings; the between-number pause must remain longer than the other pauses. Settings and their last-save time stay on the current device.
+Use **First**, **Previous**, **Next**, **Last** or **Go to entry** to browse without making requests. Turn on **Play when I move** to hear each selection. Choose **Select only this entry** or set both ends of the range using the entry labels. A speaker on an ordinary lesson card plays only that item.
+
+The default order is **Malayalam male → Malayalam female → English male → English female → next number**. Defaults are 0.7 seconds between voices, 1 second between languages, and 2 seconds between numbers. The last number has no trailing pause. Adjust these in playback settings; the between-number pause must remain longer than the other pauses. Settings and their last-save time stay on the current device.
 
 - **Gemini service & saved recordings** uses the active Malayalam speech profile in Connections & models. It supports the authenticated Gemini gateway and direct Firebase AI Logic. Charon is the male voice; Kore is the female voice. Both read Malayalam and English. The selected model is preserved.
 - **Play selected range** (or **Listen to…**) plays saved matching clips first and generates missing clips. Playback waits for each clip to finish before the pause starts.
-- **Generate & save range** generates four clips per number (400 for the whole course), sequentially. Your provider's quota/billing applies. Existing matching clips are skipped, so restarting a stopped or failed range resumes it. Completed clips stay in IndexedDB.
+- **Generate & save range** generates missing clips in order. The default uses four clips per number (400 for the whole course). For smaller quotas choose a single voice and start with **Generate & save entry**. Your provider's quota/billing applies. Existing matching clips are skipped, so restarting a stopped or failed range resumes it. Completed clips stay in IndexedDB.
 - **Download WAV** combines saved clips in the displayed order and includes actual silence for the configured pauses. Each number has its own download; the range download combines multiple numbers. Generate the range first. Large exports are limited to 100 MB; choose a smaller range if necessary.
 - **Export recordings ZIP** creates a Bhaasa audio backup with separate, labelled recordings. **Import recordings ZIP** restores matching number content, without replacing existing clips. Malayalam and English are stored separately. The ZIP retains provider, model, voice, gender, text, and recording origin.
 - **Device voices** reads aloud without creating files. Select distinct male/female voices for each language after checking their sound; the app cannot reliably detect device voice gender. Some installed voices still need internet. Missing voices are reported explicitly.
+
+Use **Saved recordings only** to hear saved voices with no new requests. WAV and ZIP export can also use saved clips without a connection. If some are missing, confirm a partial export or generate the rest. A partial WAV skips missing clips.
+
+New cloud requests start at least 22 seconds apart by default within the current section. Adjust the interval for your quota. Playback pauses are separate. A gateway HTTP 429 indicates a rate or quota limit. Bhaasa waits for Retry-After when available (otherwise 65 seconds) and retries once for waits up to two minutes. Longer waits or a second failure require resuming later. A daily quota may require waiting for a reset. A timeout is reported separately.
 
 Stop cancels the current playlist and pending gateway request. Navigating away, hiding the page, or pausing the native app also stops it. A direct Firebase SDK request already in flight may finish remotely; it is not saved or played after cancellation. Device settings and recordings are not synchronized across devices: export a backup before clearing browser data.
 
