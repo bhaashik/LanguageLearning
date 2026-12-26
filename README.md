@@ -36,7 +36,11 @@ The development server uses port 4173 (`PORT` overrides it). Any static HTTP ser
 
 ## Malayalam Sounds recording queue
 
-Run `node scripts/audio-start.mjs` to generate the 52 Malayalam and English clips outside the learning app. The [recording queue guide](docs/AUDIO-QUEUE.md) covers credentials, request budgets, resumable generation and ZIP import. Build a portable runner with `node scripts/package-audio-runner.mjs`.
+[Download the standalone recording generator (ZIP)](https://raw.githubusercontent.com/bhaashik/LanguageLearning/main/downloads/Bhaasa-audio-runner.zip) · [Read the instructions](docs/AUDIO-QUEUE.md) · [Download the instructions (Markdown)](https://github.com/bhaashik/LanguageLearning/raw/refs/heads/main/docs/AUDIO-QUEUE.md)
+
+Install Node.js 22 or 24, extract the ZIP, then double-click **Start or resume.cmd** on Windows. On macOS or Linux, run `node scripts/audio-start.mjs` from the extracted folder. The ZIP includes the guide and the plan for 52 Malayalam and English clips. Supply your own Bhaasa gateway credentials or Gemini key when prompted. Keep the same folder to resume after interruptions.
+
+To refresh the repository download after changing the queue, plan or guide, run `node scripts/package-audio-runner.mjs downloads/Bhaasa-audio-runner.zip`.
 
 ## Numbers 1–100
 
