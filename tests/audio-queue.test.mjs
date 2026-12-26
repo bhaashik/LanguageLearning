@@ -90,3 +90,35 @@ test('gateway uses its own token only, rejects damaged output, stops on 401',asy
   await writeFile(join(dir,jobs[0].file),'broken');
   await assert.rejects(run({command:'verify'}),/Invalid/);
 });
+
+test('single rejected clip respects quota, retains old take until success and rejects stale instructions',async t=>{
+  const {dir,run,state,zip,options}=await setup(t);
+  await run({limit:2});
+  const j=jobs[1],original=await state(),sha256=original.completed[j.file];
+  const rejection={format:'bhaasa-rejection-v1',status:'rejected',file:j.file,id:j.id,voice:j.voiceName,model:original.model,sha256};
+  let calls=0;
+  const fetcher=async(url,req)=>{
+    calls++;
+    assert.equal(JSON.parse(req.body).generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,j.voiceName);
+    if(calls===1)return new Response('',{status:429,headers:{'Retry-After':'120'}});
+    const response=await audio(),body=await response.json();
+    body.candidates[0].content.parts[0].inlineData.data=Buffer.alloc(9600,4).toString('base64');
+    return Response.json(body);
+  };
+  await run({rejection,fetcher,daily:2});
+  assert.equal(calls,0);
+  await run({rejection,fetcher,limit:1});
+  assert.equal((await state()).completed[j.file],sha256);
+  assert.equal((await state()).next-options.now(),120000);
+  await run({rejection,fetcher});
+  assert.equal(calls,2);
+  const updated=await state();
+  assert.equal(Object.keys(updated.completed).length,2);
+  assert.equal(updated.completed[jobs[0].file],original.completed[jobs[0].file]);
+  assert.notEqual(updated.completed[j.file],sha256);
+  assert.deepEqual(await readFile(join(dir,'rejected',sha256,j.file)),pcmToWav(pcm));
+  const manifest=JSON.parse(new TextDecoder().decode((await zip()).get('manifest.json')));
+  assert.equal(manifest.clips.find(c=>c.path===j.file).replaces,sha256);
+  await assert.rejects(run({rejection,fetcher}),/does not match/);
+  assert.equal(calls,2);
+});

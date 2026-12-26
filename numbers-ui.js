@@ -1,4 +1,4 @@
-import {saveClip} from './audio-store.js';
+import {saveClip,clipKey} from './audio-store.js';
 import {saveLocalFile} from './locations.js';
 import {numbers,numbersCSV,numberSettings,numberPlaylist,rangePlaylist} from './numbers.js';
 import {NumbersAudio,runNumberSequence,deviceVoices,numberProfile,checkStopped,pause} from './numbers-audio.js';
@@ -390,7 +390,7 @@ export function setupNumbers({audio,notify},section){
   const onChange=e=>{
     if(e.target.id==='numbers-import'){
       const file=e.target.files[0];if(!file||controller)return;const task=new AbortController();controller=task;busy(true,false);clearDownload();say('Checking recordings ZIP…');
-      loading.then(()=>library.import(file)).then(async n=>{if(audio===connection)await audio.refresh().catch(()=>{});say(`Imported ${n} recordings. Existing clips were kept. Choose saved recordings only to play offline.`);}).catch(error=>say(error.message)).finally(()=>{controller=null;if(alive){busy(false);count();e.target.value='';}});return;
+      loading.then(()=>library.import(file)).then(async n=>{if(audio===connection)await audio.refresh().catch(()=>{});say(`Imported ${n} recordings. Matching rejected takes can be replaced. Choose saved recordings only to play offline.`);}).catch(error=>say(error.message)).finally(()=>{controller=null;if(alive){busy(false);count();e.target.value='';}});return;
     }
     if(form.contains(e.target))try{
       const {from,to}=form.elements;
@@ -417,5 +417,33 @@ export function setupNumbers({audio,notify},section){
     fields.from.value=1;fields.to.value=limit;
     save();toggle();showEntry(1);say('Supplied recordings ready for offline playback.');
   }
-  return {pause:stop,useSupplied,cleanup(){alive=false;clearDownload();stop();root.removeEventListener('click',onClick);root.removeEventListener('change',onChange);form.removeEventListener('submit',onSubmit);document.removeEventListener('visibilitychange',visibility);globalThis.speechSynthesis?.removeEventListener('voiceschanged',refreshVoices);}};
+  async function refresh(){
+    await library.load();
+    if(alive)count();
+    if(audio===connection)await audio.refresh();
+  }
+  async function regenerate(row){
+    if(controller)throw Error('Stop the current playback or generation first.');
+    const step=plan(row.order,row.order,{...settings,voices:'all'}).find(s=>s.target.id===row.id&&s.gender===row.gender);
+    const profile={...base()},p=numberProfile(profile,step,settings);
+    if(p.provider!=='gemini'||clipKey(step.target,p)!==row.clip.key)throw Error('Connect the original Gemini model in Connections & models or use the standalone generator.');
+    const key='bhaasa.review.retryAfter';
+    const next=Math.max(Number(localStorage.getItem(key))||0,library.retryAt||0,(library.lastRequest||0)+65000);
+    if(next>Date.now())throw Error('Wait until '+new Date(next).toLocaleTimeString()+' before another request.');
+    const task=controller=new AbortController();
+    busy(true);
+    try{
+      library.lastRequest=Date.now();
+      localStorage.setItem(key,String(library.lastRequest+65000));
+      await library.request(step,profile,settings,task.signal,row);
+    }catch(e){
+      if(e.status===429){
+        library.retryAt=Date.now()+Math.max(65000,e.delay||0);
+        localStorage.setItem(key,String(library.retryAt));
+        throw Error('HTTP 429. Original kept. Retry after '+new Date(library.retryAt).toLocaleString());
+      }
+      throw e;
+    }finally{controller=null;if(alive)busy(false);}
+  }
+  return {pause:stop,useSupplied,refresh,regenerate,cleanup(){alive=false;clearDownload();stop();root.removeEventListener('click',onClick);root.removeEventListener('change',onChange);form.removeEventListener('submit',onSubmit);document.removeEventListener('visibilitychange',visibility);globalThis.speechSynthesis?.removeEventListener('voiceschanged',refreshVoices);}};
 }

@@ -1,4 +1,5 @@
-import {sections,recordingFiles,planZip} from './recording-plan.js';
+import {reviewPanel,setupReview} from './recording-review.js';
+import {sections,recordingFiles,planZip,recordingJobs} from './recording-plan.js';
 import {detect,validate} from './split.js';
 import {numberWav} from './numbers-audio.js';
 import {saveClips} from './audio-store.js';
@@ -9,6 +10,7 @@ export function studio(group,section){
     <label>Section<select id="collection">${Object.entries(sections).map(([k,v])=>`<option value="${k}" ${k===section?'selected':''}>${v}${k==='numbers'?' · Malayalam':''}</option>`).join('')}</select></label>
     <button id="plan" class="button secondary">Download recording plan</button></div>
     <p>${group.name} and English · ${group.pairs.length} entries · ${group.pairs.length*4} clips. The ZIP includes scripts, prompts, a manifest and a review sheet.</p>
+    ${group.key==='ml-phonetics'?reviewPanel:''}
     <details id="splitter"><summary>Split a continuous recording</summary>
     <p>Record one voice in script order with two seconds of quiet between entries. Use MP3 or WAV up to 50 MB and 15 minutes. Processing stays on this device. Keep the original file. Unsaved edits disappear when you leave this page.</p>
     <fieldset id="editor"><div class="numbers-fields">
@@ -44,6 +46,9 @@ export function setupStudio(group,control){
   let pcm,parts=[],preview,alive=true;
   const rate=24000,duration=()=>pcm.length/rate;
   const stop=()=>{if(preview){preview.pause();URL.revokeObjectURL(preview.src);preview=null;}};
+  const review=group.key==='ml-phonetics'?setupReview(recordingJobs(group),{
+    pause(){stop();control.pause();},changed:control.refresh,regenerate:control.regenerate
+  }):null;
   const target=i=>group.pairs[i]?.[Math.floor(voice.selectedIndex/2)];
   const clip=p=>numberWav([{samples:(p.samples||pcm).subarray(Math.round(p.start*rate),Math.round(p.end*rate)),pauseAfter:0}],rate);
   const remember=()=>{history.push(parts.map(p=>({...p})));if(history.length>50)history.shift();};
@@ -85,7 +90,7 @@ export function setupStudio(group,control){
         stop();
         if(action==='play'){
           if(!(p.start>=0&&p.end>p.start&&p.end<=(p.samples?p.samples.length/rate:duration())))return say('Check start and end.');
-          control.pause();
+          review?.stop();control.pause();
           preview=new Audio(URL.createObjectURL(clip(p)));
           try{await preview.play();}catch{if(alive&&preview)say('Cannot preview this clip.');}
           return;
@@ -180,5 +185,5 @@ export function setupStudio(group,control){
     }catch(e){if(alive)say(e.message);}
     finally{editor.disabled=false;}
   };
-  return {stop,cleanup(){alive=false;stop();pcm=null;}};
+  return {stop(){review?.stop();stop();},cleanup(){alive=false;review?.cleanup();stop();pcm=null;}};
 }

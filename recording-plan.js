@@ -41,3 +41,11 @@ export function recordingFiles({key,pairs}){
 export function planZip(files){
   return packZip(Object.entries(files).map(([name,text])=>({name,data:new TextEncoder().encode(text)})));
 }
+
+export function recordingJobs(group){
+  const {clips}=JSON.parse(recordingFiles(group)['manifest.json']);
+  return clips.sort((a,b)=>a.order-b.order).map(c=>{
+    const t=group.pairs[c.order-1][Number(c.language==='en-US')];
+    return {...c,section:t.section,scope:t.kind,languageCode:t.language,voiceName:c.gender==='male'?'Charon':'Kore'};
+  });
+}

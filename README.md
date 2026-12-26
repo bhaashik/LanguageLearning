@@ -40,6 +40,8 @@ The development server uses port 4173 (`PORT` overrides it). Any static HTTP ser
 
 Install Node.js 22 or 24, extract the ZIP, then double-click **Start or resume.cmd** on Windows. On macOS or Linux, run `node scripts/audio-start.mjs` from the extracted folder. The ZIP includes the guide and the plan for 52 Malayalam and English clips. Supply your own Bhaasa gateway credentials or Gemini key when prompted. Keep the same folder to resume after interruptions.
 
+Open **Review recordings.cmd** to review partial results, save notes and export approved clips. For an individual rejected take, download its request and run **Regenerate rejected.cmd**. See the [review guide](docs/AUDIO-QUEUE.md#review-and-regenerate--malayalam-sounds).
+
 To refresh the repository download after changing the queue, plan or guide, run `node scripts/package-audio-runner.mjs downloads/Bhaasa-audio-runner.zip`.
 
 ## Numbers 1–100

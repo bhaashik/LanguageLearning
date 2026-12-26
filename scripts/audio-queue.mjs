@@ -81,7 +81,7 @@ async function lock(dir){
   }
 }
 
-export async function runQueue({dir,jobs,model='gemini-2.5-flash-preview-tts',env=process.env,command='status',
+export async function runQueue({dir,jobs,rejection,model='gemini-2.5-flash-preview-tts',env=process.env,command='status',
   daily=8,gap=65,timeout=120,limit=Infinity,watch=false,now=Date.now,wait=sleep,fetcher=fetch,
   signal=new AbortController().signal,log=console.log}){
   if(!['status','generate','resume','verify'].includes(command))throw Error('Unknown command');
@@ -95,10 +95,22 @@ export async function runQueue({dir,jobs,model='gemini-2.5-flash-preview-tts',en
     const state=raw?JSON.parse(raw):{signature,model,attempts:[],completed:{},next:0,errors:[]};
     if(state.signature!==signature)throw Error('Model or plan changed. Use the original settings or a separate output directory.');
     const save=()=>put(path,json(state));
+    // Complete an interrupted replacement only if the new WAV actually landed.
+    if(state.replacing){
+      const {file,previous,next}=state.replacing;
+      if(!jobs.some(j=>j.file===file))throw Error('Invalid replacement state.');
+      const wav=await read(join(dir,file));
+      if(wav&&hash(wav)===next){
+        state.completed[file]=next;
+        (state.replaces??={})[file]=previous;
+      }
+      delete state.replacing;
+      await save();
+    }
     const entries=[],clips=[],pending=[];
     function include(j,wav){
       entries.push({name:j.file,data:wav});
-      clips.push({path:j.file,itemId:j.id,text:j.text,language:j.languageCode,section:j.section,scope:j.scope,
+      clips.push({path:j.file,replaces:state.replaces?.[j.file],itemId:j.id,text:j.text,language:j.languageCode,section:j.section,scope:j.scope,
         provider:'gemini',model,voice:j.voiceName,gender:j.gender,profileName:'Gemini · '+j.voiceName,origin:'generated',mime:'audio/wav'});
     }
     async function bundle(){
@@ -114,7 +126,7 @@ export async function runQueue({dir,jobs,model='gemini-2.5-flash-preview-tts',en
         state.completed[job.file]=hash(wav);include(job,wav);
       }else{
         if(wav)throw Error('Invalid or changed clip '+job.file+'. Move it aside before resuming.');
-        delete state.completed[job.file];pending.push(job);
+        delete state.completed[job.file];if(state.replaces)delete state.replaces[job.file];pending.push(job);
       }
     }
     await put(join(dir,'plan.json'),json(jobs));await save();await bundle();
@@ -122,6 +134,14 @@ export async function runQueue({dir,jobs,model='gemini-2.5-flash-preview-tts',en
     const count=()=>clips.length+'/'+jobs.length;
     log(count()+' saved · '+state.attempts.filter(t=>t>now()-day).length+'/'+daily+' attempts in the last 24 hours.');
     if(state.next>now())log('Earliest retry '+new Date(state.next).toISOString());
+    if(rejection){
+      const selected=jobs.find(j=>j.file===rejection.file&&j.id===rejection.id&&j.voiceName===rejection.voice);
+      if(!selected||rejection.format!=='bhaasa-rejection-v1'||rejection.status!=='rejected'||rejection.model!==model||
+        !state.completed[selected.file]||state.completed[selected.file]!==rejection.sha256)
+        throw Error('This rejection does not match the current recording. Check the folder, model and file version.');
+      pending.splice(0,pending.length,selected);
+      log('Regenerating only '+selected.file+' · '+selected.spoken+' · '+selected.voiceName);
+    }
     if(!pending.length||command==='status'||command==='verify')return clips.length;
     const config=connection(env,model);
     let attempts=0;
@@ -144,7 +164,20 @@ export async function runQueue({dir,jobs,model='gemini-2.5-flash-preview-tts',en
         await save();
         const result=await request(job,config,model,fetcher,timeout*1000,signal,now);
         if(result.wav){
+          if(rejection){
+            const previous=state.completed[job.file],next=hash(result.wav);
+            if(previous===next)throw Error('Gemini returned the identical recording. The rejected take is unchanged.');
+            const index=entries.findIndex(e=>e.name===job.file);
+            await put(join(dir,'rejected',previous,job.file),entries[index].data);
+            state.replacing={file:job.file,previous,next};
+            await save();
+            entries.splice(index,1);clips.splice(index,1);
+          }
           await put(join(dir,job.file),result.wav);
+          if(rejection){
+            (state.replaces??={})[job.file]=state.replacing.previous;
+            delete state.replacing;
+          }
           state.failedFile=null;state.consecutive=0;
           state.completed[job.file]=hash(result.wav);include(job,result.wav);
           await save();await bundle();log(count()+' saved');break;

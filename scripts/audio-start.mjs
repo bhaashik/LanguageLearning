@@ -1,3 +1,4 @@
+import {readFile} from 'node:fs/promises';
 // Interactive launcher. The credential prompt has no terminal echo.
 import {createInterface} from 'node:readline/promises';
 import {Writable} from 'node:stream';
@@ -11,7 +12,8 @@ process.on('SIGINT',()=>stop.abort());
 async function main(){
   console.log('Bhaasa | Malayalam Sounds | 13 entries, 52 clips\n'+dir);
   const ready=await runQueue({dir,jobs});
-  if(ready===jobs.length)return;
+  const retry=process.argv.includes('--rejected');
+  if(ready===jobs.length&&!retry)return;
   if(!process.stdin.isTTY)throw Error('Use a terminal or the command-line runner.');
   let hidden=false;
   const output=new Writable({write(chunk,encoding,done){if(!hidden)process.stdout.write(chunk);done();}});
@@ -24,8 +26,16 @@ async function main(){
   };
   rl.on('SIGINT',()=>stop.abort());
   const env={};
-  let daily,limit,watch;
+  let daily,limit,watch,rejection;
   try{
+    if(retry){
+      const path=(await ask('Path to the rejected clip JSON from Review recordings: ')).replace(/^"|"$/g,'');
+      rejection=JSON.parse(await readFile(path,'utf8'));
+      if(rejection?.format!=='bhaasa-rejection-v1')throw Error('Choose a rejection request JSON.');
+      const job=jobs.find(j=>j.file===rejection.file);
+      if(!job)throw Error('Unknown recording.');
+      console.log('Selected '+job.file+' · '+job.spoken+' · '+job.voiceName);
+    }
     const base=await ask('Paste your Bhaasa HTTPS gateway base URL, or press Enter for a direct Gemini key: ');
     if(base){
       env.BHAASA_GATEWAY_URL=base;
@@ -39,7 +49,7 @@ async function main(){
     watch=choice==='3';
   }finally{rl.close();}
   console.log('Leave this window open. Ctrl+C stops the worker. Restart in this folder to resume.');
-  await runQueue({dir,jobs,env,daily,limit,watch,command:'resume',signal:stop.signal});
+  await runQueue({dir,jobs,rejection,env,daily,limit,watch,command:'resume',signal:stop.signal});
 }
 try{await main();}
 catch(e){console.error(stop.signal.aborted?'Stopped. Restart to resume.':e.message);process.exitCode=1;}

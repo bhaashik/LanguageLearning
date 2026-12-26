@@ -96,3 +96,9 @@ html[data-native] .toast{bottom:calc(22px + env(safe-area-inset-bottom,0px))}htm
 .studio input,.studio select{padding:.55rem;border:1px solid #849890;border-radius:.5rem;font:inherit}
 #segments{max-height:60vh;overflow:auto;margin:1rem 0}
 @media(max-width:620px){.studio .segment{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#clip-review{margin:1rem 0;padding:1rem 0;border-block:1px solid #84989066}
+#clip-review textarea,#clip-review audio{width:100%;max-width:100%;font:inherit}
+#clip-review label{margin:.65rem 0}
+#clip-review label:has(input[type=checkbox]){display:block}
+#clip-review #review-select{width:100%}
+#clip-review #review-status{overflow-wrap:anywhere}

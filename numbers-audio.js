@@ -1,4 +1,4 @@
-import {clipKey,listClips,saveClip,exportAudio,importAudio,validateEndpoint} from './audio-store.js';
+import {saveClips,audioDigest,clipKey,listClips,saveClip,exportAudio,importAudio,validateEndpoint} from './audio-store.js';
 import {firebaseClient} from './firebase-client.js';
 import {gatewayHeaders,requestTimeout} from './gateway.js';
 import {nativeBridge} from './platform.js';
@@ -77,14 +77,15 @@ export class NumbersAudio{
     for(const step of playlist){
       if(['demo','supplied'].includes(settings.source)){
         const provider=settings.source==='demo'?'espeak-ng':'section-file';
-        const clip=this.clips.find(c=>c.provider===provider&&c.itemId===step.target.id&&c.text===step.target.ml&&c.gender===step.gender);
+        const clip=this.clips.find(c=>c.review?.status!=='rejected'&&c.provider===provider&&c.itemId===step.target.id&&c.text===step.target.ml&&c.gender===step.gender);
         if(clip)steps.push({...step,clip});
         continue;
       }
       let clip;
       if(base?.kind==='service'&&['gemini','firebase'].includes(base.provider)&&base.model)
         clip=this.cached(step,base,settings);
-      clip??=this.clips.find(c=>c.itemId===step.target.id&&c.text===step.target.ml&&c.voice===step.voice);
+      if(clip?.review?.status==='rejected')clip=null;
+      clip??=this.clips.find(c=>c.review?.status!=='rejected'&&c.itemId===step.target.id&&c.text===step.target.ml&&c.voice===step.voice);
       if(clip)steps.push({...step,clip});
     }
     return withPauses(steps,settings);
@@ -100,6 +101,7 @@ export class NumbersAudio{
     checkStopped(signal);
     if(step.clip)return step.clip.blob;
     const existing=this.cached(step,base,settings);
+    if(existing?.review?.status==='rejected')throw Error('This clip was rejected. Regenerate it from Review recordings in the Audio Library.');
     if(existing)return existing.blob;
     for(let attempt=0;attempt<2;attempt++){
       const next=Math.max((this.lastRequest||0)+settings.requestGap*1000,this.retryAt||0);
@@ -115,13 +117,13 @@ export class NumbersAudio{
       }
     }
   }
-  async request(step,base,settings,signal){
+  async request(step,base,settings,signal,replacement){
     const p=numberProfile(base,step,settings);let blob;
     const locale={ml:'ml-IN',fr:'fr-FR',en:'en-US'}[step.target.language];
     if(p.provider==='firebase')blob=await firebaseClient.speech(step.target.ml,{model:p.model,voice:p.voice,language:locale,signal});
     else{
       const endpoint=validateEndpoint(p.endpoint),request=requestTimeout(signal,45000);
-      try{const response=await fetch(endpoint,{method:'POST',headers:gatewayHeaders(endpoint,{'Content-Type':'application/json','Accept':'audio/*'}),redirect:'error',signal:request.signal,body:JSON.stringify({input:step.target.ml,language:locale,provider:p.provider,model:p.model,voice:p.voice,response_format:'mp3'})});
+      try{const response=await fetch(endpoint,{method:'POST',headers:gatewayHeaders(endpoint,{'Content-Type':'application/json','Accept':'audio/*'}),redirect:'error',signal:request.signal,body:JSON.stringify({input:replacement?.spoken||step.target.ml,language:locale,provider:p.provider,model:p.model,voice:p.voice,response_format:'mp3'})});
       if(response.status===429){
         const wait=response.headers.get('retry-after');
         const ms=wait&&/^\d+$/.test(wait)?Number(wait)*1000:Date.parse(wait)-Date.now();
@@ -143,7 +145,21 @@ export class NumbersAudio{
         throw error;
       }finally{request.cleanup();}
     }
-    checkStopped(signal);const clip=await saveClip(step.target,p,blob,'generated');this.clips.push(clip);return blob;
+    checkStopped(signal);
+    if(replacement){
+      const expected=replacement.clip;
+      if(expected.review?.status!=='rejected'||clipKey(step.target,p)!==expected.key)throw Error('Select the original connection, model and voice.');
+      if(await audioDigest(expected.blob)===await audioDigest(blob))throw Error('Identical audio returned. The rejected take was kept.');
+      const ctx=new (globalThis.AudioContext||globalThis.webkitAudioContext)();
+      try{
+        const decoded=await ctx.decodeAudioData(await blob.arrayBuffer());
+        if(decoded.duration<.1||!decoded.getChannelData(0).some(v=>Math.abs(v)>.001))throw Error('Empty recording returned.');
+      }finally{await ctx.close();}
+      checkStopped(signal);
+      await saveClips([{target:step.target,profile:p,blob,origin:'generated',expected}]);
+      return blob;
+    }
+    const clip=await saveClip(step.target,p,blob,'generated');this.clips.push(clip);return blob;
   }
   async play(step,base,settings,signal,report){
     if(settings.source==='device')return deviceSpeak(step,settings,signal);
