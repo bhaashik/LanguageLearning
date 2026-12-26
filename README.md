@@ -34,6 +34,10 @@ npm run dev
 
 The development server uses port 4173 (`PORT` overrides it). Any static HTTP server also serves the core app; HTTPS or localhost is required for installation, offline caching, and microphone access. Do not open `index.html` through `file://`.
 
+## Private approved recordings
+
+The [private library guide](docs/AUDIO-QUEUE.md#phase-6--private-approved-library) explains how to set up bhaashik/BhaasaAudio, publish a reviewed Malayalam Sounds pack, listen online and keep a separate offline copy. The learning app uses read-only access to the data repository. The generator includes setup and publishing commands.
+
 ## Malayalam Sounds recording queue
 
 [Download the standalone recording generator (ZIP)](https://raw.githubusercontent.com/bhaashik/LanguageLearning/main/downloads/Bhaasa-audio-runner.zip) · [Read the instructions](docs/AUDIO-QUEUE.md) · [Download the instructions (Markdown)](https://github.com/bhaashik/LanguageLearning/raw/refs/heads/main/docs/AUDIO-QUEUE.md)

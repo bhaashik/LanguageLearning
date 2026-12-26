@@ -1,4 +1,5 @@
-import {listClips,reviewClip,exportAudio,importAudio,audioDigest} from './audio-store.js';
+import {approvedPack,packName} from './approved-pack.js';
+import {listClips,reviewClip,importAudio,audioDigest} from './audio-store.js';
 import {exportFile} from './platform.js';
 
 export const reviewPanel=`<details id="clip-review" class="studio">
@@ -129,7 +130,7 @@ export function setupReview(jobs,{changed=async()=>{},regenerate,pause=()=>{}}={
     await refresh();
     const approved=rows.filter(r=>r.state==='Approved').map(r=>r.clip);
     if(!approved.length)throw Error('No approved recordings.');
-    await exportFile(await exportAudio(approved),'ml-phonetics-approved.zip');
+    await exportFile(await approvedPack(approved,jobs),packName);
   });
   $('review-report').onclick=()=>run(async()=>{
     const cell=v=>'"'+String(v??'').replace(/^(?=\s*[=+@-])/,"'").replaceAll('"','""')+'"';

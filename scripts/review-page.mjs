@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 // external requests are needed to review a partial ZIP from the generator.
 export async function reviewPage(jobs,token){
   const modules=new Map();
-  for(const name of ['zip.js','platform.js','audio-store.js','recording-review.js']){
+  for(const name of ['zip.js','platform.js','audio-store.js','approved-pack.js','recording-review.js']){
     let source=await readFile(new URL('../'+name,import.meta.url),'utf8');
     for(const [dependency,url] of modules)source=source.replaceAll("'./"+dependency+"'","'"+url+"'");
     if(source.includes("from './"))throw Error('Unbundled dependency in '+name);

@@ -75,6 +75,11 @@ export class NumbersAudio{
   saved(playlist,base,settings){
     const steps=[];
     for(const step of playlist){
+      if(settings.source==='repository'){
+        const clip=this.approved?.find(c=>c.itemId===step.target.id&&c.text===step.target.ml&&c.gender===step.gender);
+        if(clip)steps.push({...step,clip});
+        continue;
+      }
       if(['demo','supplied'].includes(settings.source)){
         const provider=settings.source==='demo'?'espeak-ng':'section-file';
         const clip=this.clips.find(c=>c.review?.status!=='rejected'&&c.provider===provider&&c.itemId===step.target.id&&c.text===step.target.ml&&c.gender===step.gender);

@@ -1,3 +1,5 @@
+import {repositoryPanel,setupRepository} from './audio-repository.js';
+import {recordingJobs} from './recording-plan.js';
 import {saveClip,clipKey} from './audio-store.js';
 import {saveLocalFile} from './locations.js';
 import {numbers,numbersCSV,numberSettings,numberPlaylist,rangePlaylist} from './numbers.js';
@@ -17,7 +19,7 @@ const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>
 function loadSettings({KEY,limit,library}){
   let settings=numberSettings({},limit);
   try{settings=numberSettings(JSON.parse(localStorage.getItem(KEY))||{},limit);}catch{}
-  if(library&&!['supplied','saved','demo'].includes(settings.source))settings.source='supplied';
+  if(library&&!['supplied','saved','demo','repository'].includes(settings.source))settings.source='supplied';
   return settings;
 }
 function entries(section){
@@ -51,7 +53,8 @@ function controls(section){
   const plural=section?'entries':'numbers';
   return `  <section class="panel numbers-controls" aria-labelledby="numbers-audio-heading"><h2 id="numbers-audio-heading">Listen &amp; save recordings</h2>
   <p>${name} and English. Play or generate clips once to save them on this device. Choose saved recordings only to avoid cloud requests.</p>
-  <form id="numbers-settings"><div class="numbers-fields"><label>Audio source<select name="source"><option value="service" ${s.source==='service'?'selected':''}>Gemini service &amp; saved recordings</option><option value="saved" ${s.source==='saved'?'selected':''}>Saved recordings only · offline</option><option value="supplied" ${s.source==='supplied'?'selected':''}>My supplied recordings · offline</option><option value="demo" ${s.source==='demo'?'selected':''}>Synthetic test recordings · offline</option><option value="device"  ${s.source==='device'?'selected':''}>Device voices (read aloud)</option></select></label>
+  ${config.key==='ml-phonetics'?repositoryPanel:''}
+  <form id="numbers-settings"><div class="numbers-fields"><label>Audio source<select name="source"><option value="service" ${s.source==='service'?'selected':''}>Gemini service &amp; saved recordings</option><option value="saved" ${s.source==='saved'?'selected':''}>Saved recordings only · offline</option>${config.key==='ml-phonetics'?`<option value="repository" ${s.source==='repository'?'selected':''}>Approved library · online or offline</option>`:''}<option value="supplied"  ${s.source==='supplied'?'selected':''}>My supplied recordings · offline</option><option value="demo" ${s.source==='demo'?'selected':''}>Synthetic test recordings · offline</option><option value="device"  ${s.source==='device'?'selected':''}>Device voices (read aloud)</option></select></label>
   <label>Voices<select name="voices">${[['all','Both languages · four voices'],['both',name+' · both voices'],['male',name+' · male only'],['female',name+' · female only']].map(([key,label])=>`<option value="${key}" ${s.voices===key?'selected':''}>${label}</option>`).join('')}</select></label></div>
   <div class="numbers-fields"><label>First ${noun}<select name="from">${options(rows,s.from)}</select></label>
   <label>Last ${noun}<select name="to">${options(rows,s.to)}</select></label></div>
@@ -273,8 +276,9 @@ export function setupNumbers({audio,notify},section){
       save();const s={...settings},from=number||s.from,to=number||s.to,selection=single?[single]:plan(from,to,s),profile={...base()};
       let playlist=selection;
       busy(true);await loading;checkStopped(task.signal);
-      if(single||['wav','one-wav','export'].includes(action)||['saved','supplied','demo'].includes(s.source)&&action!=='generate'){
+      if(single||['wav','one-wav','export'].includes(action)||['saved','supplied','demo','repository'].includes(s.source)&&action!=='generate'){
         playlist=library.saved(selection,profile,s);
+        if(!playlist.length&&s.source==='repository')throw Error('Load the approved library or select a voice and entry available in this pack.');
         if(!playlist.length&&s.source==='demo')throw Error('Load test recordings for this section first.');
         if(!playlist.length&&s.source==='supplied')throw Error('Supply recordings for these entries and voices first.');
         if(!playlist.length)throw Error('No saved clips for these entries and voices. Generate & save with Gemini or import a recordings ZIP first.');
@@ -402,7 +406,19 @@ export function setupNumbers({audio,notify},section){
       if(e.target===from||e.target===to)showEntry(Number(e.target.value));
     }catch(error){root.querySelector('#numbers-settings-status').textContent=`Not saved: ${error.message}`;}
   };
-  loading=library.load().then(()=>{say(section?'Ready. Choose an entry or a range.':'Ready. Choose a number or a range.');count();}).catch(error=>{say(`Saved audio is unavailable: ${error.message}`);throw error;});
+  const repo=key==='ml-phonetics'?setupRepository(root,recordingJobs(section),(clips,select)=>{
+    if(!alive)return;
+    if(select&&controller)throw Error('Stop playback and load again.');
+    library.approved=clips;
+    if(select){
+      const fields=form.elements;
+      fields.source.value='repository';fields.voices.value='all';
+      fields.from.value=1;fields.to.value=limit;
+      save();toggle();showEntry(1);
+    }
+    count();
+  }):null;
+  loading=Promise.all([library.load(),repo?.ready]).then(()=>{say(section?'Ready. Choose an entry or a range.':'Ready. Choose a number or a range.');count();}).catch(error=>{say(`Saved audio is unavailable: ${error.message}`);throw error;});
   // Handle startup failure without an unhandled rejection; actions still report it.
   loading.catch(()=>{});toggle();void refreshVoices().catch(error=>say(error.message));
   try{const at=JSON.parse(localStorage.getItem(KEY))?.savedAt;if(at&&Number.isFinite(Date.parse(at)))root.querySelector('#numbers-settings-status').textContent=`Saved on this device · ${new Date(at).toLocaleString()}`;}catch{/* No saved playback settings. */}
@@ -445,5 +461,5 @@ export function setupNumbers({audio,notify},section){
       throw e;
     }finally{controller=null;if(alive)busy(false);}
   }
-  return {pause:stop,useSupplied,refresh,regenerate,cleanup(){alive=false;clearDownload();stop();root.removeEventListener('click',onClick);root.removeEventListener('change',onChange);form.removeEventListener('submit',onSubmit);document.removeEventListener('visibilitychange',visibility);globalThis.speechSynthesis?.removeEventListener('voiceschanged',refreshVoices);}};
+  return {pause:stop,useSupplied,refresh,regenerate,cleanup(){alive=false;repo?.cleanup();clearDownload();stop();root.removeEventListener('click',onClick);root.removeEventListener('change',onChange);form.removeEventListener('submit',onSubmit);document.removeEventListener('visibilitychange',visibility);globalThis.speechSynthesis?.removeEventListener('voiceschanged',refreshVoices);}};
 }

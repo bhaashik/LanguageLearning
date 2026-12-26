@@ -4,7 +4,7 @@ import {packZip} from '../zip.js';
 import {jobs} from './audio-pilot.mjs';
 import pkg from '../package.json' with {type:'json'};
 const entries=[];
-for(const name of ['scripts/review-page.mjs','scripts/audio-review.mjs','recording-review.js','audio-store.js','platform.js','scripts/audio-run.mjs','scripts/audio-start.mjs','scripts/audio-queue.mjs','scripts/speech.mjs',
+for(const name of ['docs/BhaasaAudio.md','scripts/audio-repository.mjs','scripts/review-page.mjs','scripts/audio-review.mjs','approved-pack.js','recording-review.js','audio-store.js','platform.js','scripts/audio-run.mjs','scripts/audio-start.mjs','scripts/audio-queue.mjs','scripts/speech.mjs',
   'scripts/origins.mjs','gateway/openai-realtime.mjs','speech-presets.js','zip.js']){
   entries.push({name,data:await readFile(new URL('../'+name,import.meta.url))});
 }
@@ -14,6 +14,8 @@ add('scripts/audio-pilot.mjs','export const jobs='+JSON.stringify(jobs,null,2)+'
 add('package.json',JSON.stringify({private:true,type:'module',scripts:Object.fromEntries(Object.entries(pkg.scripts).filter(([k])=>k.startsWith('audio:')))},null,2));
 add('Review recordings.html',await reviewPage(jobs));
 for(const [name,command] of [
+  ['Set up private repository','scripts/audio-repository.mjs setup'],
+  ['Publish approved','scripts/audio-repository.mjs publish'],
   ['Start or resume','scripts/audio-start.mjs'],
   ['Review recordings','scripts/audio-review.mjs'],
   ['Regenerate rejected','scripts/audio-start.mjs --rejected']
