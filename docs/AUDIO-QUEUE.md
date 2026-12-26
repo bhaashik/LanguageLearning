@@ -8,7 +8,9 @@ Generate 52 WAVs, one request per clip, independently of the learning app. Uses 
 2. Double-click **Start or resume.cmd**. On macOS or Linux run `node scripts/audio-start.mjs` from the extracted folder.
 3. Enter the same HTTPS gateway base address and access code used in Bhaasa. Omit /api/speech. Alternatively press Enter at the URL prompt and enter a Gemini Developer API key from a free-tier project. The hidden prompt does not save credentials. Use only a gateway you trust. Never put a Google key in the gateway token field.
 4. Choose option 1 to test one request, then start again in the same folder. Choose 2 to use the available budget or 3 to wait across days. Keep the computer awake and terminal open for automatic continuation. Ctrl+C stops the worker. Start it again in the same folder after interruption.
-5. Open **Audio Library → Sounds of the language** with Malayalam selected. Under **Listen & save recordings**, use **Import recordings ZIP** with `recordings/ml-phonetics/ml-phonetics.zip`. Select **Saved recordings only**. Import again later to add missing clips. Import keeps existing matching clips. Verify pronunciation before sharing. Use the individual WAVs for review.
+5. For manual review, select Malayalam and open **Go to → Audio Library** on mobile or **Audio Library** in the desktop sidebar. Select Sounds of the language, choose **Review & approve**, then **Import pilot ZIP**. Choose `recordings/ml-phonetics/ml-phonetics.zip`. Repeat as more clips arrive. Approval does not publish recordings.
+
+6. For playback, open **Audio Library → Sounds of the language** with Malayalam selected. Under **Listen & save recordings**, use **Import recordings ZIP** with `recordings/ml-phonetics/ml-phonetics.zip`. Select **Saved recordings only**. Import again later to add missing clips. Import keeps existing matching clips. Verify pronunciation before sharing. Use the individual WAVs for review.
 
 ## Limits and recovery
 

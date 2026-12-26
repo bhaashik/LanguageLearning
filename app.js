@@ -129,6 +129,11 @@ function shell(content,section) {
   <aside class="sidebar">
     <a class="brand" href="#learn" aria-label="Bhaasa home"><img src="./assets/icon.svg" alt="" width="38" height="38"><span>Bhaasa<small>A LITTLE, EVERY DAY</small></span></a>
     <div class="language"><span class="language-letter" lang="${language}">${languageInfo.symbol}</span><div><label class="sr-only" for="language-choice">Learning language</label><select id="language-choice">${Object.entries(LANGUAGES).map(([code,info])=>`<option value="${code}" ${code===language?'selected':''}>${info.name}</option>`).join('')}</select><span>${languageInfo.native} · Foundations</span></div><span class="language-dot"></span></div>
+    <label class="mobile-pages">Go to
+      <select id="page-choice">${[...nav,['about','About & learning sources']].map(([id,title])=>
+        `<option value="${id}" ${section===id?'selected':''}>${id==='progress'?'Your progress & backups':title}</option>`).join('')}
+      </select>
+    </label>
     <nav aria-label="Main navigation">${nav.map(([id,title])=>`<a href="#${id}" class="nav-link ${id===section?'active':''}" ${id===section?'aria-current="page"':''}>${icon(id)}<span>${title}</span>${id==='review'&&due().length?`<span class="nav-count">${due().length}</span>`:''}</a>`).join('')}</nav>
     <div class="sidebar-bottom"><div class="quiet-note">${icon('leaf')}<p>Small steps.<br>A whole new language.</p></div><a href="#about" class="about-link">About & learning sources ${icon('arrow')}</a></div>
   </aside>
@@ -337,6 +342,11 @@ function render(focus=false) {
   if(page==='feedback'){const control=setupFeedback(language);feedbackCleanup=control.cleanup;feedbackPause=control.pause;}
   if(page==='item'&&byId[id]&&$('#writing-canvas'))setupCanvas(byId[id]);
   if(page==='speaking'&&$('#speech-record')){const target=byId[$('#speaking-target').value];const control=setupSpeaking({item:target,locale:languageInfo.locale,audio,notify:toast,onResult:result=>{progress=recordSpeaking(progress,target.id,result);save();if($('#speaking-score'))$('#speaking-score').innerHTML=speakingSummary(progress);}});speakingCleanup=control.cleanup;speakingPause=control.pause;}
+  const active=$('.sidebar nav .active');
+  if(active && matchMedia('(max-width:640px)').matches){
+    const menu=active.parentElement;
+    menu.scrollLeft=active.offsetLeft-menu.offsetLeft-(menu.clientWidth-active.offsetWidth)/2;
+  }
   if(focus){$('#main').focus({preventScroll:true});window.scrollTo(0,0);}
   savePosition();
 }
@@ -462,6 +472,7 @@ $('#app').addEventListener('click',async e=>{
 });
 $('#app').addEventListener('input',e=>{if(e.target.id==='word-search'){search=e.target.value;$('#word-results').innerHTML=wordResults();savePosition();}});
 $('#app').addEventListener('change',async e=>{
+  if(e.target.id==='page-choice'){location.hash=e.target.value;return;}
   if(e.target.id==='language-choice'){if(!Object.hasOwn(LANGUAGES,e.target.value))return;savePosition();speakingCleanup();audio.stopRecording();audio.stopPlayback();try{localStorage.setItem('bhaasa.language',e.target.value);history.replaceState(null,'',location.pathname+location.search);location.reload();}catch{toast('Language preference could not be saved. Allow local storage to switch languages.');}return;}
   if(e.target.id==='speaking-target'){location.hash=`speaking/${e.target.value}`;return;}
   if(e.target.id==='syllable-base'&&syllableBases.some(b=>b.id===e.target.value)){syllableBase=e.target.value;render();return;}

@@ -9,6 +9,16 @@ export function studio(group,section){
   return `<section class="panel studio"><div class="numbers-fields">
     <label>Section<select id="collection">${Object.entries(sections).map(([k,v])=>`<option value="${k}" ${k===section?'selected':''}>${v}${k==='numbers'?' · Malayalam':''}</option>`).join('')}</select></label>
     <button id="plan" class="button secondary">Download recording plan</button></div>
+    <div class="library-tools" role="group" aria-label="Recording tools">
+      ${group.key==='ml-phonetics'?`
+        <button type="button" class="button secondary" data-panel="clip-review">Review &amp; approve</button>
+        <button type="button" class="button secondary" data-panel="repository-panel">Get approved audio</button>
+      `:''}
+      <button type="button" class="button secondary" data-panel="splitter">Split recording</button>
+      <a class="text-link" href="#connections">Gateway settings</a>
+      <a class="text-link" href="#progress">Backup &amp; merge</a>
+    </div>
+    ${group.key==='ml-phonetics'?`<p>Generate 52 clips on a computer with the <a class="text-link" href="https://raw.githubusercontent.com/bhaashik/LanguageLearning/main/downloads/Bhaasa-audio-runner.zip">standalone generator (ZIP)</a>. Enter the gateway address and access code in the generator. Import ml-phonetics.zip under Review &amp; approve to listen and approve. Approval does not publish recordings.</p>`:''}
     <p>${group.name} and English · ${group.pairs.length} entries · ${group.pairs.length*4} clips. The ZIP includes scripts, prompts, a manifest and a review sheet.</p>
     ${group.key==='ml-phonetics'?reviewPanel:''}
     <details id="splitter"><summary>Split a continuous recording</summary>
@@ -41,6 +51,16 @@ function mono(buffer){
 }
 
 export function setupStudio(group,control){
+  document.querySelectorAll('.library-tools [data-panel]').forEach(button=>{
+    button.onclick=()=>{
+      const panel=document.getElementById(button.dataset.panel);
+      for(let node=panel;node;node=node.parentElement){
+        if(node.tagName==='DETAILS')node.open=true;
+      }
+      panel.querySelector('summary').focus({preventScroll:true});
+      panel.scrollIntoView({block:'start'});
+    };
+  });
   const $=id=>document.getElementById(id),say=t=>$('studio-status').textContent=t;
   const editor=$('editor'),voice=$('track'),rows=$('segments'),history=[];
   let pcm,parts=[],preview,alive=true;

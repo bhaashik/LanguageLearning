@@ -148,7 +148,7 @@ with sync_playwright() as p:
     expect(page.locator('#connection-tts-provider')).to_have_value('device')
     expect(page.locator('#connection-tts-device')).to_contain_text('French fixture')
     assert 'Malayalam fixture' not in page.locator('#connection-tts-device').inner_text()
-    page.locator('#language-choice').select_option('ml');page.wait_for_function("document.querySelector('#language-choice').value==='ml'")
+    page.locator('#language-choice').select_option('ml');page.wait_for_function("document.querySelector('#language-choice')?.value==='ml'")
     nav(page,'connections')
     expect(page.locator('#connection-tts-provider')).to_have_value('gemini')
     expect(page.locator('#connection-tts-model')).to_have_value('tts-b')

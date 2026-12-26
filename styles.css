@@ -102,3 +102,12 @@ html[data-native] .toast{bottom:calc(22px + env(safe-area-inset-bottom,0px))}htm
 #clip-review label:has(input[type=checkbox]){display:block}
 #clip-review #review-select{width:100%}
 #clip-review #review-status{overflow-wrap:anywhere}
+
+.mobile-pages{display:none}
+.library-tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:16px 0}
+.library-tools>*{display:inline-flex;align-items:center;min-height:44px}
+@media(max-width:640px){
+  .mobile-pages{grid-column:1/-1;display:flex;align-items:center;gap:12px;font-weight:600;font-size:14px}
+  .mobile-pages select{flex:1;min-width:0;min-height:44px;background:white;border:1px solid var(--line);border-radius:10px;padding:6px;color:inherit;font-size:16px}
+  .sidebar .nav-link{min-height:44px;font-size:12px}
+}
