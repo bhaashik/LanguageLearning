@@ -122,3 +122,13 @@ test('single rejected clip respects quota, retains old take until success and re
   await assert.rejects(run({rejection,fetcher}),/does not match/);
   assert.equal(calls,2);
 });
+
+test('Malayalam-only resume preserves the plan, quota and deferred English clips',async t=>{
+  const {run,state}=await setup(t);
+  assert.equal(await run({limit:2}),2);
+  assert.equal(await run({command:'resume',malayalamOnly:true,daily:4}),4);
+  const before=await state();
+  assert.deepEqual(Object.keys(before.completed),jobs.filter(j=>j.languageCode==='ml').slice(0,4).map(j=>j.file));
+  assert.equal(await run({command:'resume',limit:1}),5);
+  assert.ok((await state()).completed['en-male/001.wav']);
+});

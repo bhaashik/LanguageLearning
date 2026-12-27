@@ -82,7 +82,7 @@ async function lock(dir){
 }
 
 export async function runQueue({dir,jobs,rejection,model='gemini-2.5-flash-preview-tts',env=process.env,command='status',
-  daily=8,gap=65,timeout=120,limit=Infinity,watch=false,now=Date.now,wait=sleep,fetcher=fetch,
+  daily=8,gap=65,timeout=120,limit=Infinity,malayalamOnly=false,watch=false,now=Date.now,wait=sleep,fetcher=fetch,
   signal=new AbortController().signal,log=console.log}){
   if(!['status','generate','resume','verify'].includes(command))throw Error('Unknown command');
   if(![daily,gap,timeout].every(n=>Number.isSafeInteger(n)&&n>=1&&n<=86400)||timeout<5||
@@ -146,6 +146,7 @@ export async function runQueue({dir,jobs,rejection,model='gemini-2.5-flash-previ
     const config=connection(env,model);
     let attempts=0;
     for(const job of pending){
+      if(malayalamOnly&&job.languageCode!=="ml")continue;
       let failures=state.failedFile===job.file?state.consecutive||0:0;
       for(;;){
         signal.throwIfAborted();

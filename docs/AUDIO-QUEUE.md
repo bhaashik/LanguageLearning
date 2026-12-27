@@ -61,3 +61,9 @@ Use **Publish approved.cmd** or `node scripts/audio-repository.mjs publish "path
 In the updated Bhaasa app select Malayalam → Audio Library → Sounds of the language → Approved recordings. Enter the read-only token and select **Load online for playback**. This retrieves the pack directly from the GitHub API, verifies it and selects the approved library for navigation and playback. The app clears the input and does not store the token. Re-enter it to check for updates. No Firebase deployment is needed.
 
 **Save for offline use** keeps the full current pack in this browser profile, separately from user recordings and backups. An update replaces the old offline snapshot only after confirmation. If the app is installed for offline use, you can reopen it without a connection and choose Approved library. Use **Remove offline copy** on a shared device, then leave the section to release any session copy. Revoking the token prevents new retrievals but cannot revoke downloaded or exported audio. Browser storage can be cleared or evicted. Keep the master recordings and approved ZIP on the publishing computer.
+
+## Phase 7 · Review in Data Studio
+
+Open https://bhaashik.github.io/LanguageLearningData/sounds.html and choose the latest ml-phonetics.zip. Review individual takes before approving them. Alternatively, export the approved ZIP from the standalone reviewer and open it in Studio. Studio can merge selected approvals with the private library after a separate confirmation. The generator never publishes automatically.
+
+If the gateway rejects English, use node scripts/audio-run.mjs resume --malayalam-only --watch temporarily. Stop that worker before resuming without --malayalam-only in the same folder. The plan and request history are preserved.
