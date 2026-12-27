@@ -1,4 +1,4 @@
-import {approvedPack,packName} from './approved-pack.js';
+import {approvedPack,packName,studioHandoff} from './approved-pack.js';
 import {listClips,reviewClip,importAudio,audioDigest} from './audio-store.js';
 import {exportFile} from './platform.js';
 
@@ -32,6 +32,7 @@ export const reviewPanel=`<details id="clip-review" class="studio">
   <div class="numbers-actions">
     <button class="text-button" id="review-refresh">Refresh recordings</button>
     <button class="text-button" id="review-report">Export review CSV</button>
+    ${['bhaashik.github.io','localhost','127.0.0.1'].includes(globalThis.location?.hostname) && location.pathname.startsWith('/LanguageLearning/')?'<button class="button secondary" id="review-studio">Share approved clips with Data Studio</button>':''}
     <button class="button secondary" id="review-approved">Export approved ZIP</button>
   </div></fieldset>
   <p id="review-status" role="status"></p>
@@ -126,6 +127,15 @@ export function setupReview(jobs,{changed=async()=>{},regenerate,pause=()=>{}}={
     }
     status.textContent='Imported '+n+' recordings. Check the recording set above.';
   }
+  const share=$('review-studio');
+  if(share)share.onclick=()=>run(async()=>{
+    await refresh();
+    const clips=rows.filter(r=>r.state==='Approved').map(r=>r.clip);
+    const blob=await approvedPack(clips,jobs);
+    if(!confirm('Share '+clips.length+' approved clips with Data Studio in this browser? This replaces the previous shared copy. Nothing is published.'))return;
+    await studioHandoff('put',blob);
+    status.textContent='Shared locally. Open Data Studio and choose Load learner approvals.';
+  });
   $('review-approved').onclick=()=>run(async()=>{
     await refresh();
     const approved=rows.filter(r=>r.state==='Approved').map(r=>r.clip);

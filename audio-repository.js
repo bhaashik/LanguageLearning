@@ -13,6 +13,7 @@ export const repositoryPanel=`<details class="studio" id="repository-panel">
     </div>
   </fieldset>
   <p>The online pack lasts until you leave this section. Save a copy on each device for offline playback. Offline copies are separate from personal recordings and backups.</p>
+  <p id="repository-update" hidden role="status">Data Studio published a different version. Load online to check for updates.</p>
   <p id="repository-status" role="status"></p>
 </details>`;
 
@@ -53,7 +54,15 @@ export function setupRepository(root,jobs,activate){
   const field=get('actions'),input=get('token'),status=get('status'),save=get('save'),remove=get('remove');
   let current,stored,active=true,task;
   const info=p=>p.clips.length+' of '+jobs.length+' clips · version '+p.digest.slice(0,10);
+  function checkVersion(){
+    try{
+      const version=localStorage.getItem('bhaasa.sounds.published');
+      get('update').hidden=!version||version===(current||stored)?.digest;
+    }catch{}
+  }
+  window.addEventListener('storage',checkVersion);
   function update(message){
+    checkVersion();
     status.textContent=message+' '+(stored?'Offline copy · '+info(stored):'No offline copy.');
     remove.disabled=!stored;save.disabled=!current||current.digest===stored?.digest;
   }
@@ -105,5 +114,5 @@ export function setupRepository(root,jobs,activate){
     if(active&&!current)activate([],false);
     update('Offline copy removed.');
   });
-  return {ready,cleanup(){active=false;input.value='';task?.abort();}};
+  return {ready,cleanup(){window.removeEventListener('storage',checkVersion);active=false;input.value='';task?.abort();}};
 }

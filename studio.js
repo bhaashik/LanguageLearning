@@ -11,6 +11,7 @@ export function studio(group,section){
     <button id="plan" class="button secondary">Download recording plan</button></div>
     <div class="library-tools" role="group" aria-label="Recording tools">
       ${group.key==='ml-phonetics'?`
+        <a class="text-link" href="${location.pathname.startsWith('/LanguageLearning/')?'..':'https://bhaashik.github.io'}/LanguageLearningData/sounds.html" target="_blank" rel="noopener">Malayalam Sounds · Data Studio</a>
         <button type="button" class="button secondary" data-panel="clip-review">Review &amp; approve</button>
         <button type="button" class="button secondary" data-panel="repository-panel">Get approved audio</button>
       `:''}
