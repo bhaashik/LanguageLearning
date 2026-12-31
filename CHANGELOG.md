@@ -2,6 +2,8 @@
 
 ## Phase 4F · Reviewed practice
 
+- Added post-deployment checks for the published course UI and navigation in both languages at phone, tablet and desktop widths.
+
 - Added optional Malayalam and French practice ZIPs alongside a pinned core. Reviewed sets work offline in Progress, update review history for catalog items and roll back with the course. Existing lesson quizzes remain available.
 
 ## Phase 4E · Core package integration

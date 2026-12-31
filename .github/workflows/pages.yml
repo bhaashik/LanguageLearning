@@ -36,3 +36,27 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+  verify-live:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      BHAASA_URL: https://bhaashik.github.io/LanguageLearning/
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check published course reader and responsive navigation
+        run: |
+          for attempt in {1..12}; do
+            curl -fsSL "${BHAASA_URL}course-ui-pack.js?rev=${GITHUB_SHA}" -o /tmp/live.js && cmp course-ui-pack.js /tmp/live.js && break
+            sleep 5
+          done
+          cmp course-ui-pack.js /tmp/live.js
+          python3 -m venv "$RUNNER_TEMP/check"
+          source "$RUNNER_TEMP/check/bin/activate"
+          python -m pip install --quiet playwright==1.56.0
+          python -m playwright install chromium
+          python tests/navigation.py
