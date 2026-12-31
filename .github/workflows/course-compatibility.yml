@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: bhaashik/LanguageLearningData
-          ref: 193118a3bcf4e9382dbfebb6881a05ec985fd5e0
+          ref: 3d2181692ce3ba1448b0a4872d4a5b163df5f6f6
           path: LanguageLearningData
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -47,3 +47,6 @@ jobs:
           npm run build
           python tests/course-practice.py
           python tests/guided.py
+      - name: Exercise private vocabulary upgrades and rollback
+        working-directory: LanguageLearning
+        run: bash tests/vocabulary-import.sh

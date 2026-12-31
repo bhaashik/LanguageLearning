@@ -1,6 +1,6 @@
 # Bhaasa learner changelog
 
-## Phase 5E · Approved vocabulary import · Unreleased
+## Phase 5E · Approved vocabulary import
 
 - Support explicitly pinned private vocabulary builds and display reviewed pronunciation, sense and example text. Check the word recording order and four voice tracks. Added offline upgrade, quiz, history and private recording tests for Malayalam and French.
 
