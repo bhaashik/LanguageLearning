@@ -60,3 +60,4 @@ jobs:
           python -m pip install --quiet playwright==1.56.0
           ln -s "$(command -v google-chrome)" "$VIRTUAL_ENV/bin/chromium"
           python tests/navigation.py
+          python tests/guided.py

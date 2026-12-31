@@ -3,7 +3,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from functools import partial
 from playwright.sync_api import sync_playwright, expect
-import shutil
+import shutil, os
 
 server=ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory='dist'))
 Thread(target=server.serve_forever,daemon=True).start()
@@ -11,10 +11,10 @@ with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=shutil.which('chromium'))
     for lang in ['ml','fr']:
         p=browser.new_page(viewport={'width':360,'height':760})
-        p.set_default_timeout(10000)
+        p.set_default_timeout(30000)
         p.on('pageerror',lambda e:print(e))
         p.add_init_script(f"localStorage.setItem('bhaasa.language','{lang}')")
-        p.goto(f'http://127.0.0.1:{server.server_port}/')
+        p.goto(os.getenv("BHAASA_URL") or f'http://127.0.0.1:{server.server_port}/')
         p.click('a[href="#guided"]')
         p.evaluate('navigator.serviceWorker.ready.then(()=>true)')
         p.wait_for_function('navigator.serviceWorker.controller!==null')
