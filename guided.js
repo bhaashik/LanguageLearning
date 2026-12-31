@@ -33,3 +33,40 @@ export function guidedScreen({words,progress,esc,ml,playButton}){
       <p>Rating saves your answer and advances to the next word. Skipping leaves your score unchanged.</p>
     </section>`;
 }
+
+// Lesson + item disambiguates words reused in more than one lesson.
+export function courseSteps(lessons){
+  return lessons.flatMap((lesson,unit)=>lesson.items.map((item,offset)=>({lesson,unit,item,offset})));
+}
+export function stepIndex(steps,position){
+  return steps.findIndex(s=>s.lesson.id===position?.lesson&&s.item.id===position.id);
+}
+export function bookmark(step,reveal=false,resume){
+  return {lesson:step.lesson.id,id:step.item.id,reveal,...(resume?{resume:bookmark(resume)}:{})};
+}
+export function pathScreen({steps,lessons,index,progress,due,card,clips,esc,ml,playButton}){
+  const {lesson,item,unit,offset}=steps[index];
+  const state=progress.path;
+  const review=stepIndex(steps,state?.resume)>=0;
+  const show=state?.id===item.id&&state.reveal;
+  const button=(key,text)=>`<button class="button secondary" data-path="${key}">${text}</button>`;
+  const covered=lesson.items.filter(i=>progress.items[i.id]).length;
+  return `<div class="page-heading"><div><p class="eyebrow">GUIDED COURSE · ${review?'REVIEW':'LESSON '+(unit+1)+' OF '+lessons.length}</p>
+    <h1>${esc(lesson.title)}</h1><a href="#learn">Pause and explore</a></div></div>
+    <section class="panel guide">
+    <label>Go to lesson <select id="path-lesson">${lessons.map((l,i)=>
+      `<option value="${i}" ${unit===i?'selected':''}>${i+1} · ${esc(l.title)}</option>`).join('')}</select></label>
+    <p>Card ${offset+1} of ${lesson.items.length} · ${covered} practised</p>
+    <progress max="${lesson.items.length}" value="${covered}" aria-label="Cards practised in lesson"></progress>
+    ${review?button('resume','Return to course'):due.length?button('due','Review one · '+due.length+' due'):''}
+    <h2>${card?esc(card.question):ml(item.ml)}</h2>
+    ${!card||show?playButton(item)+clips.map((c,i)=>button('clip-'+i,'Course audio · '+esc(c.gender))).join(''):''}
+    ${show?`<h3>${card?ml(item.ml)+' · ':''}${esc(item.meaning)}</h3><p>${esc(item.roman||'')}</p>
+      ${card?'<p>'+esc(card.hint)+'</p>':''}
+      <div class="button-row">${button('miss','Practise again')}${button('hit','I remembered')}</div>`:
+      `<p>${card?'Recall the answer.':'Recall the sound or meaning.'}</p>${button('show','Show answer')}`}
+    <p>Rating saves your recall and advances automatically. Missed cards are due now. Successful reviews spread out over 1, 3, 7, 14 and 30 days.</p>
+    <div class="button-row">${!review&&index?button('back','Back'):''}${!review&&index+1<steps.length?button('skip','Skip without rating'):''}
+    <a href="#lesson/${esc(lesson.id)}">Take lesson quiz</a></div>
+    </section>`;
+}

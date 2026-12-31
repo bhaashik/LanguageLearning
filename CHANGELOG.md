@@ -1,5 +1,10 @@
 # Bhaasa learner changelog
 
+## Phase 6B · Guided course and Phase 5F support · Unreleased
+
+- Follow the current Malayalam or French lesson sequence with automatic transitions, back, skip, lesson selection and due reviews that return to the saved card. Ratings share the existing recall schedule. Lesson quiz scores and the 50-word pilot remain independent.
+- Use matching reviewed prompts, hints and optional approved word audio from installed courses. Keep course bookmarks in local progress and backups, including during rollback.
+
 ## Phase 5E · Approved vocabulary import
 
 - Support explicitly pinned private vocabulary builds and display reviewed pronunciation, sense and example text. Check the word recording order and four voice tracks. Added offline upgrade, quiz, history and private recording tests for Malayalam and French.
