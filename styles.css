@@ -118,3 +118,7 @@ html[data-native] .toast{bottom:calc(22px + env(safe-area-inset-bottom,0px))}htm
 .course-pack label{width:100%;min-width:0}
 .course-pack input{display:block;max-width:100%;margin-top:.5rem}
 .course-pack button[hidden]{display:none}
+#reviewed-practice[hidden]{display:none}
+#reviewed-practice article{display:grid;gap:.65rem;overflow-wrap:anywhere}
+#reviewed-practice select{max-width:100%;padding:.65rem;margin:.5rem 0}
+#reviewed-practice button{white-space:normal;overflow-wrap:anywhere;height:auto;min-height:44px}

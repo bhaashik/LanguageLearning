@@ -26,8 +26,16 @@ Installation keeps one previous selection in a single IndexedDB transaction in b
 
 Pin the exact SHA-256 of index.json in course-reader.js after independent review. Keep prior pins for rollback. The current pin allows local testing only. Add a download URL to the newest pin only after release clearance. Use a trusted HTTPS release directory ending in a slash with cross-origin access to index.json and its core ZIP. The update button is opt-in. An index supplied by the user cannot authorize a new version. File checks also cover the whole ZIP, manifest, individual payloads, lesson references, course IDs and item ordering.
 
-This reader consumes the dependency-free core only. Practice supplements, private audio ingestion and removal of learner authoring features are separate changes. Keep the original catalogs and their specialized indexes through the compatibility period.
+## Reviewed practice
+
+The original 1.0.0 index contains only the core. To try real practice locally, build a new release with reviewed Studio work as described in LanguageLearningData/publishing/README.md. Verify it there and independently check the questions. Add its version and index digest to the learner pins in course-reader.js, then rebuild. Do not pin an untrusted index.
+
+In Progress → Course data select index.json, its core ZIP and one or both matching language practice ZIPs together. A new installation replaces the full selection. Core-only installation removes the optional questions from view. Rollback restores the previous selection. Embedded builds and HTTPS downloads remain core-only.
+
+Choose the course language and open Progress → Reviewed practice. Each submitted catalog answer updates the existing review schedule immediately. Set position is temporary. Number questions are unscored in learner history. Lesson quizzes remain independent. Private audio ingestion and removal of learner authoring features are separate changes. Keep the original catalogs and their specialized indexes through the compatibility period.
 
 ## Tests
 
 Run `npm test` for the regular suite and `npm run test:course` for comparisons against the producer. With Chromium and Python Playwright installed, run `python3 tests/course-install.py` after building with the candidate. Optionally pass a previous learner dist/ as the first argument to seed progress using the older app. Set COURSE_DIR to override the package location.
+
+After an ordinary build, run `python3 tests/course-practice.py` with the sibling Data checkout. The test pins a synthetic release only in a temporary copy.

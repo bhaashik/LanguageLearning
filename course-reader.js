@@ -55,7 +55,7 @@ function adapt(lang,course){
   return next;
 }
 
-export async function readCore({index:bytes,zip},trusted=pins){
+export async function readCore({index:bytes,zip,practice=[]},trusted=pins){
   const {index,core}=await readIndex(bytes,trusted);
   check(zip.size===core.bytes&&zip.size<=120*1024*1024,'Incorrect core size.');
   check(await digest(await zip.arrayBuffer())===core.sha256,'Invalid core checksum.');
@@ -92,5 +92,52 @@ export async function readCore({index:bytes,zip},trusted=pins){
       plans[id]=plan;
     }
   }
-  return {version:index.version,courses,numbers,tracing,sections,plans};
+  const reviewed={};
+  for(const blob of practice){
+    const meta=index.packages.find(p=>p.name===blob.name&&p.kind==='practice');
+    const lang=meta?.courses?.[0]?.id?.slice(7);
+    check(['ml','fr'].includes(lang)&&!reviewed[lang]&&meta.id==='bhaasa-'+lang+'-practice'&&
+      meta.name===meta.id+'-v'+index.version+'.zip'&&blob.size===meta.bytes&&blob.size<=120*1024*1024&&
+      await digest(await blob.arrayBuffer())===meta.sha256,'Unexpected or corrupt practice ZIP.');
+    reviewed[lang]=await readPractice(blob,meta,index,core,lang,payload.get('courses/'+lang+'.json').items);
+  }
+  return {version:index.version,courses,numbers,tracing,sections,plans,reviewed};
+}
+
+async function readPractice(blob,meta,index,core,lang,items){
+  const files=await unpackZip(blob),m=parse(files.get('manifest.json'));
+  check(m.format==='bhaasa-course-pack'&&m.schemaVersion===1&&m.requires.courseReader===1&&
+    m.id===meta.id&&m.kind==='practice'&&m.version===index.version&&m.sourceLanguage==='en'&&
+    m.fingerprint===index.fingerprint&&m.contentVersion===index.contentVersion,'Incompatible practice manifest.');
+  for(const entry of [m,meta]){
+    const [dep]=entry.dependencies;
+    check(entry.review==='reviewed'&&entry.courses.length===1&&entry.courses[0].id==='bhaasa-'+lang&&
+      entry.dependencies.length===1&&dep.id===core.id&&dep.version===core.version&&dep.sha256===core.sha256,
+      'Practice requires a matching core and review.');
+  }
+  const batches=[],seen=new Set();
+  let count=0;
+  for(const {name,bytes,sha256} of m.files){
+    const match=/^(ml|fr)\/([a-z-]+)\/([1-9]\d*)\.json$/.exec(name);
+    const data=files.get(name);
+    check(match&&match[1]===lang&&!seen.has(name)&&data?.length===bytes&&await digest(data)===sha256,
+      'Invalid practice batch.');
+    seen.add(name);
+    const [, ,section,n]=match,start=(Number(n)-1)*8;
+    const expected=items.filter(i=>i.section===section||section==='words'&&i.section==='phrases').slice(start,start+8);
+    const cards=parse(data);
+    check(expected.length&&Array.isArray(cards)&&cards.length===expected.length,'Incomplete practice batch.');
+    for(const [i,c] of cards.entries()){
+      const valid=v=>typeof v==='string'&&v.trim().length>0;
+      check(c.id===expected[i].id&&c.target===expected[i].ml&&c.answer===c.target&&
+        [c.question,c.hint,c.english].every(valid)&&Array.isArray(c.choices)&&c.choices.length===4&&
+        c.choices.every(valid)&&new Set(c.choices.map(v=>v.trim().normalize())).size===4&&
+        c.choices.includes(c.answer),'Invalid practice question.');
+    }
+    batches.push({section,n,cards});
+    count+=cards.length;
+  }
+  check(count&&files.size===seen.size+1&&[m,meta].every(p=>p.counts.cards===count&&p.counts.batches===seen.size),
+    'Practice inventory mismatch.');
+  return batches;
 }
