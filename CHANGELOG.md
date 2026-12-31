@@ -1,10 +1,10 @@
 # Bhaasa learner changelog
 
-## Phase 4F · Reviewed practice · Unreleased
+## Phase 4F · Reviewed practice
 
 - Added optional Malayalam and French practice ZIPs alongside a pinned core. Reviewed sets work offline in Progress, update review history for catalog items and roll back with the course. Existing lesson quizzes remain available.
 
-## Phase 4E · Core package integration · Unreleased
+## Phase 4E · Core package integration
 
 - Added a reader for the pinned LanguageLearningData 1.0.0 core candidate. The opt-in build validates it before replacing build output. The original curriculum stays available and regular builds exclude the candidate.
 - Connected lessons, vocabulary, construction units, sound topics, recording selections, numbers and tracing to the package through the existing catalog interface.
