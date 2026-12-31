@@ -98,6 +98,24 @@ export async function readCore({index:bytes,zip,practice=[],audio=[]},trusted=pi
       if(section==='numbers'&&lang==='fr')continue;
       const id=lang+'-'+section,plan=payload.get('plans/'+id+'.json');
       check(plan?.entries.length&&plan.clips.length===4*plan.entries.length,'Missing recording plan.');
+      if(section==='words'){
+        const original=builtin(lang);
+        // Appending new words before existing phrases would repurpose saved WAV paths.
+        const ordered=[...original.words,...original.phrases,...courses[lang].words.slice(original.words.length)];
+        check(sameIds(ordered,plan.entries),'Changed word recording order.');
+        const tracks=new Set();
+        for(const clip of plan.clips){
+          const entry=plan.entries[clip.order-1],english=clip.language==='en-US';
+          const voice=(english?'en':lang)+'-'+clip.gender;
+          const path=voice+'/'+String(clip.order).padStart(3,'0')+'.wav';
+          check(entry&&['male','female'].includes(clip.gender)&&
+            clip.language===(english?'en-US':info.locale)&&clip.voice===voice&&
+            clip.id===(english?'translation-'+lang+'-'+entry.id:entry.id)&&
+            clip.text===(english?entry.english:entry.text)&&clip.file===path&&!tracks.has(path),
+            'Invalid word recording position.');
+          tracks.add(path);
+        }
+      }
       for(const [i,e] of plan.entries.entries()){
         const item=courses[lang].byId[e.id];
         check(e.order===i+1&&(section==='numbers'?e.id==='number-ml-'+(i+1)&&numbers[i]?.ml===e.text:

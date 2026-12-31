@@ -5,7 +5,9 @@ import os,shutil,sys,threading
 from playwright.sync_api import sync_playwright, expect
 
 source=Path(os.getenv('COURSE_DIR','../LanguageLearningData/course-releases/v1.0.0'))
-files=[source/'index.json',source/'bhaasa-core-v1.0.0.zip']
+vocabulary=os.getenv('VOCABULARY_TEST')=='1'
+version='v1.1.0' if vocabulary else 'v1.0.0'
+files=[source/'index.json',source/('bhaasa-core-'+version+'.zip')]
 root=Path(sys.argv[1]) if len(sys.argv)>1 else Path('dist')
 class Server(SimpleHTTPRequestHandler):
     def __init__(self,*a,**kw):
@@ -57,12 +59,12 @@ with sync_playwright() as p:
         assert state()==before
         t.click('.course-pack summary')
         assert t.evaluate('document.documentElement.scrollWidth<=innerWidth')
-    check('v1.0.0')
+    check(version)
     t.evaluate('navigator.serviceWorker.ready.then(()=>true)')
     t.wait_for_function('navigator.serviceWorker.controller!==null')
     t.context.set_offline(True)
     t.reload()
-    check('v1.0.0')
+    check(version)
     def switch(id):
         with t.expect_navigation():
             t.click('#course-'+id)
@@ -75,11 +77,46 @@ with sync_playwright() as p:
     assert state()==before
     t.set_input_files('#course-files',files)
     switch('install')
-    check('v1.0.0')
+    check(version)
     switch('rollback')
     check('Original lessons')
     switch('rollback')
-    check('v1.0.0')
+    check(version)
+    if vocabulary:
+        # Exercise the end-to-end synthetic course after a real rollback and restore.
+        for lang,key in [('ml','bhaasa.progress.v2'),('fr','bhaasa.progress.fr.v2')]:
+            t.evaluate("lang=>localStorage.setItem('bhaasa.language',lang)",lang)
+            t.reload()
+            lesson=t.locator('a[href^="#lesson/'+lang+'-set-"]').first
+            t.evaluate("location.hash='learn'")
+            lesson.click()
+            expect(t.locator('.study-content')).to_contain_text('umbrella')
+            expect(t.locator('.study-content')).to_contain_text('Un parapluie rouge.' if lang=='fr' else 'ചുവന്ന കുട')
+            t.click('[data-quiz]')
+            for _ in range(2):
+                t.locator('[data-answer]').first.click()
+                t.click('[data-action="quiz-next"]')
+            t.evaluate("location.hash='words'")
+            t.fill('#word-search','umbrella')
+            t.locator('a[href^="#item/'+lang+'-vocab-"]').first.click()
+            expect(t.locator('.detail-card')).to_contain_text('rain protection')
+            t.evaluate("location.hash='progress'")
+            expect(t.locator('.course-pack summary')).to_contain_text(version)
+            updated=state()
+            assert updated[1]==before[1]
+            for old,new in zip(before[0],updated[0]):
+                assert new['lessons'].items()>=old['lessons'].items()
+                for item,history in old['items'].items():
+                    assert new['items'][item]['attempts']>=history['attempts']
+            data=t.evaluate("k=>JSON.parse(localStorage[k])",key)
+            assert any(i.startswith(lang+'-vocab-') for i in data['items'])
+            before=updated
+            t.click('.course-pack summary')
+            switch('rollback')
+            check('Original lessons')
+            switch('rollback')
+            check(version)
+        print('Both imported lessons, quizzes, examples, review histories and recordings passed.')
     assert not errors,errors
     print('Offline startup, failed and successful installs, rollback, both histories and recordings passed.')
     b.close()

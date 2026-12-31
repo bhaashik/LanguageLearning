@@ -47,3 +47,17 @@ The public build contains no private pins or recordings. Do not distribute priva
 Run `npm test` for the regular suite and `npm run test:course` for comparisons against the producer. With Chromium and Python Playwright installed, run `python3 tests/course-install.py` after building with the candidate. Optionally pass a previous learner dist/ as the first argument to seed progress using the older app. Set COURSE_DIR to override the package location.
 
 After an ordinary build, run `python3 tests/course-practice.py` with the sibling Data checkout. The test pins a synthetic release only in a temporary copy.
+
+## Private vocabulary candidates
+
+Use Phase 5E in the Data repository to prepare a private candidate from trusted accepted CSVs. Independently verify the contents, version and SHA-256 of index.json before pinning. The public app never accepts a digest supplied by an uploaded file. A local operator can add explicit pins to a **private** build.
+
+```sh
+npm run build:course -- ../LanguageLearningData/vocabulary-work/v1.1.0 --pin 1.1.0 REVIEWED_INDEX_SHA256
+```
+
+Replace the placeholder with the reviewed lowercase hex digest. Repeat the pin flag with each previous private version and its digest to keep those versions available for rollback. Built-in pins remain trusted. A wrong digest stops the build before replacing dist/. Keep dist/ private and run npm run build to restore the ordinary build.
+
+The selected core becomes the default on a fresh profile. Existing local course selections take precedence. Use **Progress → Course data** to install the matching index and ZIP on an existing profile. Check the appended lessons in Learn and search the Words categories. Existing words reuse the same practice history. Review new recording assignments in Audio Library. No recorded media is supplied by a vocabulary CSV. Stored personal recordings stay separate. Older version-specific practice and audio packs require their matching core and remain available by restoring that course.
+
+Run `bash tests/vocabulary-import.sh` with the sibling Phase 5E Data checkout, Node 24, Chromium and Python Playwright. It builds a disposable two-language fixture, checks wrong-pin rejection, exercises offline installation, practice and rollback and restores the standard build.

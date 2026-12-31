@@ -4,7 +4,7 @@ import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../',import.meta.url));
 // Verify before touching the last working build.
 const bundle=process.argv[2]==='--course'
-  ?await prepareBundle(process.argv[3]||`${root}../LanguageLearningData/course-releases/v1.0.0`)
+  ?await prepareBundle(process.argv[3]||`${root}../LanguageLearningData/course-releases/v1.0.0`,process.argv.slice(4))
   :null;
 // Optional local vocabulary pilot. The ordinary Pages build never reads a list.
 let pilot;
@@ -22,6 +22,10 @@ const files=['guided.js','builtin-catalog.js','course-state.js','course-ui-pack.
 await rm(`${root}dist`,{recursive:true,force:true});await mkdir(`${root}dist`);
 for(const file of files)await copyFile(`${root}${file}`,`${root}dist/${file}`);
 if(bundle){
+  if(bundle.extra.length){
+    const reader=await readFile(root+'course-reader.js','utf8');
+    await writeFile(root+'dist/course-reader.js',reader+'\npins.push(...'+JSON.stringify(bundle.extra)+');\n');
+  }
   await writeFile(`${root}dist/course-bundle.js`,bundle.source);
   const sw=await readFile(`${root}sw.js`,'utf8');
   await writeFile(`${root}dist/sw.js`,sw.replace(/(pathname}-v[0-9]+)/, '$1-'+bundle.hash));

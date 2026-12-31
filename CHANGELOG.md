@@ -1,5 +1,9 @@
 # Bhaasa learner changelog
 
+## Phase 5E · Approved vocabulary import · Unreleased
+
+- Support explicitly pinned private vocabulary builds and display reviewed pronunciation, sense and example text. Check the word recording order and four voice tracks. Added offline upgrade, quiz, history and private recording tests for Malayalam and French.
+
 ## Phase 6A · Guided recall pilot
 
 - Added optional five-word units with recall, immediate feedback, self-rating, scheduled review, back, skip and resume. Both modes share existing progress. Pilot builds can select 50 existing words per language from a local Data export.
