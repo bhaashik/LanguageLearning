@@ -53,3 +53,11 @@ Advance by default after feedback and completion, with Pause, Back, Replay, Skip
 Evidence for the design includes [Cepeda et al. on distributed practice](https://doi.org/10.1037/0033-2909.132.3.354) and [Roediger and Karpicke on retrieval practice](https://doi.org/10.1111/j.1467-9280.2006.01693.x).
 
 **Pilot acceptance.** Run one unit in each language with simulated dates, offline restarts, skip/back, mode switching, keyboard and screen-reader checks, missed days, backup restore, language changes and package rollback. Compare first-attempt delayed recall after 7 and 30 days, due backlog, session completion and abandonment with Explore. Keep measurements on-device by default. Expand only after progress and recording invariants pass and learner testing shows the next action is clear.
+
+## Local pilot status
+
+The learner accepts appended word and lesson IDs following the naming rules in the Data vocabulary guide. Existing lesson membership and vocabulary meanings are checked. New release pins still require independent review, including recording order and continuity of IDs across supplemental versions. Existing public versions predating this reader do not have these downgrade protections.
+
+Choose **Guided practice** from Learn. Standard builds select 50 existing word items in catalog order. A local build can use the optional pilot.json from the Data extraction command. From LanguageLearning run `node scripts/build.mjs --pilot /path/to/pilot.json`, then `python3 tests/guided.py`. Keep the derived order private pending licensing review. Run `npm run build` for the standard build.
+
+The prototype teaches recognition through self-rated recall. Check the meaning before rating. An answer advances one word, including across unit boundaries. A due-word detour returns to the interrupted word. Skip and Back leave the score unchanged. The guide bookmark is saved per language. Existing lessons stay accessible, and rating a word does not award lesson completion. The full foundations-to-advanced sequence, automated lesson checkpoints and human review of new vocabulary remain future work.

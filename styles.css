@@ -122,3 +122,7 @@ html[data-native] .toast{bottom:calc(22px + env(safe-area-inset-bottom,0px))}htm
 #reviewed-practice article{display:grid;gap:.65rem;overflow-wrap:anywhere}
 #reviewed-practice select{max-width:100%;padding:.65rem;margin:.5rem 0}
 #reviewed-practice button{white-space:normal;overflow-wrap:anywhere;height:auto;min-height:44px}
+.guide{max-width:44rem;margin:auto;overflow-wrap:anywhere}
+.guide select,.guide button{max-width:100%;margin:.4rem 0;min-height:44px}
+.guide progress{width:100%;accent-color:var(--green)}
+.guide h2{font-size:clamp(1.65rem,5vw,2.65rem)}

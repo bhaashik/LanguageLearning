@@ -1,5 +1,15 @@
 # Bhaasa learner changelog
 
+## Phase 6A · Guided recall pilot · Unreleased
+
+- Added optional five-word units with recall, immediate feedback, self-rating, scheduled review, back, skip and resume. Both modes share existing progress. Pilot builds can select 50 existing words per language from a local Data export.
+- Added offline browser checks for unit transitions, review, language-specific bookmarks and responsive layouts.
+
+## Phase 5B · Additive vocabulary reader · Unreleased
+
+- Accept appended vocabulary and lesson sets with reserved language-specific IDs. Preserve previous item identities, text, meanings and lesson membership. Retain supplemental scores and review counts through rollback and backup merging.
+- Added tests for added vocabulary, duplicate and missing IDs, rollback and guide bookmarks.
+
 ## Phase 4G · Approved course audio
 
 - Install optional approved PCM WAV packs with their pinned core and practice sets. The Audio Library offers offline playback by collection, language and voice. Course clips stay out of personal recording storage, backups and exports.

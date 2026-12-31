@@ -1,3 +1,4 @@
+import {pilotWords,guidedScreen} from './guided.js';
 import {coursePanel,setupCoursePanel,setupReviewedPractice} from './course-ui-pack.js';
 import {collection,sections as recordingSections} from './recording-plan.js';
 import {studio,setupStudio} from './studio.js';
@@ -143,11 +144,39 @@ function shell(content,section) {
   <footer><span>Made for a little learning, every day.</span><a href="#about">About & learning sources</a><span>Progress stays on this device ${icon('leaf')}</span></footer></div>`;
 }
 function pageHeading(eyebrow,title,description,extra='') {return `<div class="page-heading"><div><p class="eyebrow">${eyebrow}</p><h1>${title}</h1><p class="description">${description}</p></div>${extra}</div>`;}
+const pilot=pilotWords(language,allItems.filter(i=>i.kind==='word'));
+function moveGuide(index,reveal=false,resume){
+  progress={...progress,guide:{id:pilot[index].id,reveal,...(resume?{resume}:{})}};
+  save();
+  render(true);
+}
+function guideAction(action){
+  const index=Math.max(0,pilot.findIndex(i=>i.id===progress.guide?.id)),item=pilot[index];
+  if(action==='show')return moveGuide(index,true,progress.guide?.resume);
+  if(action==='back')return moveGuide(Math.max(0,index-1));
+  if(action==='skip')return moveGuide(Math.min(49,index+1));
+  if(action==='due'){
+    const first=dueItems(progress,pilot)[0];
+    if(first)moveGuide(pilot.indexOf(first),false,item.id);
+    return;
+  }
+  if(!progress.guide?.reveal||!['hit','miss'].includes(action))return;
+  progress=recordAnswer(progress,item.id,action==='hit',Date.now(),item.section);
+  const resume=pilot.findIndex(i=>i.id===progress.guide.resume);
+  if(resume!==-1&&resume!==index)return moveGuide(resume);
+  if(index<49)return moveGuide(index+1);
+  const next=pilot.findIndex(i=>!progress.items[i.id]);
+  progress={...progress,guide:{id:pilot[Math.max(0,next)].id,reveal:false}};
+  save();
+  location.hash='learn';
+  toast('End of the guided set. Your review schedule is saved.');
+}
 function dashboard() {
   const done=lessons.filter(l=>completed(l.id)).length;
   const next=nextLesson();
   const learned=Object.keys(progress.items).length;
   return `${pageHeading(language==='fr'?'BIENVENUE · WELCOME':'സ്വാഗതം · WELCOME','A new language.<br>A little closer.',`Find your way into ${languageInfo.name}, one sound and one useful pattern at a time.`,`<div class="edition"><span class="edition-dot"></span> THE ${languageInfo.name.toUpperCase()} EDITION</div>`)}
+    <section class="panel course-entry"><h2>Guided practice</h2><p>Ten short units with five words each. Return here to continue at any time.</p><a class="button primary" href="#guided">${progress.guide?'Continue guided practice':'Start guided practice'}</a></section>
     <section class="panel course-entry"><h2>Use a sentence today.</h2><p>Learn function words, inflections, and constraints in Useful constructions. Listen, practise grammar, then try speaking.</p><a class="button secondary" href="#constructions">Explore useful constructions</a></section><div class="dashboard-grid"><div class="dashboard-main">
     <section class="hero-card" aria-labelledby="hero-title"><div class="hero-copy"><span class="pill">${done?'YOUR NEXT SMALL STEP':'START WITH THE BASICS'}</span><h2 id="hero-title">${done?esc(next.title):'Every word begins<br>with a letter.'}</h2><p>${done?esc(next.subtitle):language==='ml'?'Meet the curves, sounds, and little details <br>of the Malayalam writing system.':'Meet French spelling, sounds, and useful sentence patterns.'}</p><a class="button cream" href="#lesson/${next.id}">${done?'Continue learning':'Begin your first lesson'} ${icon('arrow')}</a><span class="hero-meta">5–8 minutes <span>·</span> At your own pace</span></div><div class="hero-art" aria-hidden="true"><span class="orbit orbit-one"></span><span class="orbit orbit-two"></span><span class="hero-letter" lang="${language}">${language==='fr'?'A':'അ'}</span><span class="art-caption">a / THE FIRST LETTER</span><span class="art-dot"></span></div></section>
     <div class="section-title"><h2>Your learning path</h2><span>${done} of ${lessons.length} lessons complete</span></div>
@@ -310,6 +339,7 @@ function render(focus=false) {
   const topic=Object.hasOwn(recordingSections,id)?id:'phonetics';
   const group=page==='library'?collection(catalog,language,topic):null;
   switch(page) {
+    case 'guided':section='learn';content=guidedScreen({words:pilot,progress,esc,ml,playButton});break;
     case 'learn':content=dashboard();break;
     case 'script':content=scriptPage();break;
     case 'words':content=wordsPage();break;
@@ -457,6 +487,7 @@ $('#app').addEventListener('click',async e=>{
   if(e.target.closest('.skip')){e.preventDefault();$('#main').focus();return;}
   const button=e.target.closest('button,[data-action]');if(!button||button.disabled)return;
   if(button.dataset.audio||button.dataset.device||button.dataset.clipPlay||button.dataset.clipDelete){await handleAudioClick(button);return;}
+  if(button.dataset.guide)return guideAction(button.dataset.guide);
   if(button.dataset.speak){numbersPause();speak(button.dataset.speak);return;}
   if(button.dataset.script){activeScript=button.dataset.script;render();return;}
   if(button.dataset.soundGroup&&['Vowels','Consonants','Vowel signs','Chillus','Conjuncts'].includes(button.dataset.soundGroup)){soundFeatureGroup=button.dataset.soundGroup;render();return;}
@@ -489,6 +520,7 @@ $('#app').addEventListener('click',async e=>{
 });
 $('#app').addEventListener('input',e=>{if(e.target.id==='word-search'){search=e.target.value;$('#word-results').innerHTML=wordResults();savePosition();}});
 $('#app').addEventListener('change',async e=>{
+  if(e.target.id==='guide-unit')return moveGuide(Number(e.target.value));
   if(e.target.id==='page-choice'){location.hash=e.target.value;return;}
   if(e.target.id==='language-choice'){if(!Object.hasOwn(LANGUAGES,e.target.value))return;savePosition();speakingCleanup();audio.stopRecording();audio.stopPlayback();try{localStorage.setItem('bhaasa.language',e.target.value);history.replaceState(null,'',location.pathname+location.search);location.reload();}catch{toast('Language preference could not be saved. Allow local storage to switch languages.');}return;}
   if(e.target.id==='speaking-target'){location.hash=`speaking/${e.target.value}`;return;}

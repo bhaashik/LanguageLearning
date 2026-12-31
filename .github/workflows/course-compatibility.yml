@@ -46,3 +46,4 @@ jobs:
         run: |
           npm run build
           python tests/course-practice.py
+          python tests/guided.py

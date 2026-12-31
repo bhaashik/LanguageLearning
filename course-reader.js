@@ -1,3 +1,4 @@
+import {supplementalId} from './learning.js';
 import {unpackZip} from './zip.js';
 import {getCatalog as builtin,LANGUAGES} from './builtin-catalog.js';
 
@@ -33,12 +34,24 @@ export async function readIndex(bytes,trusted=pins){
 function sameIds(before,after){
   return before.length===after.length&&before.every((row,i)=>row.id===after[i]?.id);
 }
-function adapt(lang,course){
+export function adapt(lang,course){
   const old=builtin(lang);
   const allItems=course.items.filter(i=>i.kind!=='number');
   // Session state and skill groups rely on the legacy order as well as IDs.
-  check(sameIds(old.allItems,allItems)&&sameIds(old.lessons,course.lessons)&&
+  const additions=allItems.slice(old.allItems.length),sets=course.lessons.slice(old.lessons.length);
+  check(sameIds(old.allItems,allItems.slice(0,old.allItems.length))&&
+    sameIds(old.lessons,course.lessons.slice(0,old.lessons.length))&&
     sameIds(old.units,course.units)&&sameIds(old.soundTopics,course.topics),'Incompatible course IDs.');
+  check(new Set(allItems.map(i=>i.id)).size===allItems.length&&
+    new Set(course.lessons.map(l=>l.id)).size===course.lessons.length,'Duplicate course ID.');
+  check(old.allItems.every((i,n)=>['ml','meaning','kind','section'].every(k=>i[k]===allItems[n][k]))&&
+    old.lessons.every((l,n)=>sameIds(l.items,course.lessons[n].items.map(id=>({id})))),
+    'Changed legacy vocabulary or lesson.');
+  check(additions.every(i=>supplementalId(i.id,lang,'vocab')&&i.language===lang&&i.kind==='word'&&
+    i.section==='words'&&[i.ml,i.meaning,i.roman].every(v=>typeof v==='string'&&v.trim()))&&
+    sets.every(l=>supplementalId(l.id,lang,'set')&&typeof l.title==='string'&&l.title.trim()&&
+      Array.isArray(l.items)&&l.items.length&&new Set(l.items).size===l.items.length)&&
+    additions.every(i=>sets.some(l=>l.items.includes(i.id))),'Invalid vocabulary addition.');
   const byId=Object.fromEntries(allItems.map(i=>[i.id,i]));
   function resolve(id){
     check(Object.hasOwn(byId,id),'Missing course reference.');
@@ -49,9 +62,10 @@ function adapt(lang,course){
     units:course.units.map(u=>({...u,items:u.items.map(i=>resolve(i.id))}))};
   // Preserve the app's specialist indexes (vowels, writing, construction items etc.).
   for(const [key,group] of Object.entries(old)){
-    if(Array.isArray(group)&&group.length&&group.every(i=>i?.id&&old.byId[i.id]===i))
+    if(key!=="allItems"&&Array.isArray(group)&&group.length&&group.every(i=>i?.id&&old.byId[i.id]===i))
       next[key]=group.map(i=>resolve(i.id));
   }
+  if(additions.length)next.words=[...next.words,...additions];
   return next;
 }
 
