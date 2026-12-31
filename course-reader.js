@@ -55,7 +55,7 @@ function adapt(lang,course){
   return next;
 }
 
-export async function readCore({index:bytes,zip,practice=[]},trusted=pins){
+export async function readCore({index:bytes,zip,practice=[],audio=[]},trusted=pins){
   const {index,core}=await readIndex(bytes,trusted);
   check(zip.size===core.bytes&&zip.size<=120*1024*1024,'Incorrect core size.');
   check(await digest(await zip.arrayBuffer())===core.sha256,'Invalid core checksum.');
@@ -101,20 +101,36 @@ export async function readCore({index:bytes,zip,practice=[]},trusted=pins){
       await digest(await blob.arrayBuffer())===meta.sha256,'Unexpected or corrupt practice ZIP.');
     reviewed[lang]=await readPractice(blob,meta,index,core,lang,payload.get('courses/'+lang+'.json').items);
   }
-  return {version:index.version,courses,numbers,tracing,sections,plans,reviewed};
+  const recordings={};
+  for(const blob of audio){
+    const meta=index.packages.find(p=>p.name===blob.name&&p.kind==='audio');
+    const key=meta?.collection;
+    check(Object.hasOwn(plans,key)&&!Object.hasOwn(recordings,key)&&meta.id==='bhaasa-'+key+'-audio'&&
+      meta.name===meta.id+'-v'+index.version+'.zip'&&blob.size===meta.bytes&&blob.size<=120*1024*1024&&
+      await digest(await blob.arrayBuffer())===meta.sha256,'Unexpected or corrupt audio ZIP.');
+    const lang=key.split('-')[0];
+    const items=payload.get('courses/'+lang+'.json').items;
+    recordings[key]=await readAudio(blob,meta,index,core,lang,plans[key],items);
+  }
+  return {version:index.version,courses,numbers,tracing,sections,plans,reviewed,recordings};
+}
+
+async function supplement(blob,meta,index,core,lang,kind,review){
+  const files=await unpackZip(blob),m=parse(files.get('manifest.json'));
+  check(m.format==='bhaasa-course-pack'&&m.schemaVersion===1&&m.requires.courseReader===1&&
+    m.id===meta.id&&m.kind===kind&&m.version===index.version&&m.sourceLanguage==='en'&&
+    m.fingerprint===index.fingerprint&&m.contentVersion===index.contentVersion,'Incompatible supplement manifest.');
+  for(const entry of [m,meta]){
+    const [dep]=entry.dependencies;
+    check(entry.review===review&&entry.courses.length===1&&entry.courses[0].id==='bhaasa-'+lang&&
+      entry.dependencies.length===1&&dep.id===core.id&&dep.version===core.version&&dep.sha256===core.sha256,
+      'Supplement requires a matching core and review.');
+  }
+  return {files,m};
 }
 
 async function readPractice(blob,meta,index,core,lang,items){
-  const files=await unpackZip(blob),m=parse(files.get('manifest.json'));
-  check(m.format==='bhaasa-course-pack'&&m.schemaVersion===1&&m.requires.courseReader===1&&
-    m.id===meta.id&&m.kind==='practice'&&m.version===index.version&&m.sourceLanguage==='en'&&
-    m.fingerprint===index.fingerprint&&m.contentVersion===index.contentVersion,'Incompatible practice manifest.');
-  for(const entry of [m,meta]){
-    const [dep]=entry.dependencies;
-    check(entry.review==='reviewed'&&entry.courses.length===1&&entry.courses[0].id==='bhaasa-'+lang&&
-      entry.dependencies.length===1&&dep.id===core.id&&dep.version===core.version&&dep.sha256===core.sha256,
-      'Practice requires a matching core and review.');
-  }
+  const {files,m}=await supplement(blob,meta,index,core,lang,'practice','reviewed');
   const batches=[],seen=new Set();
   let count=0;
   for(const {name,bytes,sha256} of m.files){
@@ -140,4 +156,42 @@ async function readPractice(blob,meta,index,core,lang,items){
   check(count&&files.size===seen.size+1&&[m,meta].every(p=>p.counts.cards===count&&p.counts.batches===seen.size),
     'Practice inventory mismatch.');
   return batches;
+}
+
+async function readAudio(blob,meta,index,core,lang,plan,items){
+  const {files,m}=await supplement(blob,meta,index,core,lang,'audio','approved');
+  const ids=new Map(items.map(item=>[item.id,item]));
+  const inventory=new Set(['manifest.json']);
+  for(const {name,bytes,sha256} of m.files){
+    const data=files.get(name);
+    check(!inventory.has(name)&&data?.length===bytes&&await digest(data)===sha256,'Invalid audio payload.');
+    inventory.add(name);
+  }
+  const {format,approval,clips}=parse(files.get('audio.json'));
+  check(m.collection===meta.collection&&format==='bhaasa-audio-v1'&&approval===meta.collection+'-v1'&&
+    Array.isArray(clips)&&clips.length&&m.counts.clips===clips.length&&meta.counts.clips===clips.length&&
+    inventory.size===files.size&&files.size===clips.length+2,'Invalid audio inventory.');
+  const slots=new Map(plan.clips.map(c=>[c.file,c]));
+  return clips.map(c=>{
+    const slot=slots.get(c.path);
+    check(slot&&slots.delete(c.path)&&files.has(c.path),'Unknown or duplicate recording.');
+    const item=ids.get(plan.entries[slot.order-1].id);
+    const language=slot.language.split('-')[0];
+    const scope=language==='en'&&item.kind!=='number'?'translation':item.kind;
+    const voice=c.provider==='studio'?slot.voice:c.provider==='section-file'?slot.gender:
+      slot.gender==='male'?'Charon':'Kore';
+    check(c.itemId===slot.id&&c.text===slot.text&&c.gender===slot.gender&&c.language===language&&
+      c.section===item.section&&c.scope===scope&&c.voice===voice&&c.mime==='audio/wav'&&
+      ['studio','section-file','gemini','firebase'].includes(c.provider)&&typeof c.model==='string'&&
+      c.model.length&&c.model.length<=150,'Mismatched recording slot.');
+    const data=files.get(c.path),view=new DataView(data.buffer,data.byteOffset,data.length);
+    const tag=i=>view.getUint32(i);
+    const u32=i=>view.getUint32(i,true),u16=i=>view.getUint16(i,true);
+    check(data.length>44&&data.length<=20*1024*1024&&tag(0)===0x52494646&&tag(8)===0x57415645&&
+      tag(12)===0x666d7420&&tag(36)===0x64617461&&u32(4)===data.length-8&&u32(40)===data.length-44&&
+      u32(16)===16&&u16(20)===1&&[1,2].includes(u16(22))&&[8,16,24,32].includes(u16(34))&&
+      u32(24)>0&&u32(24)<=192000&&u16(32)===u16(22)*u16(34)/8&&u32(28)===u32(24)*u16(32)&&
+      u32(40)%u16(32)===0,'Invalid PCM recording.');
+    return {...c,blob:new Blob([data],{type:c.mime})};
+  });
 }

@@ -75,8 +75,9 @@ export class NumbersAudio{
   saved(playlist,base,settings){
     const steps=[];
     for(const step of playlist){
-      if(settings.source==='repository'){
-        const clip=this.approved?.find(c=>c.itemId===step.target.id&&c.text===step.target.ml&&c.gender===step.gender);
+      if(['repository','course'].includes(settings.source)){
+        const source=settings.source==='course'?this.courseClips:this.approved;
+        const clip=source?.find(c=>c.itemId===step.target.id&&c.text===step.target.ml&&c.gender===step.gender);
         if(clip)steps.push({...step,clip});
         continue;
       }

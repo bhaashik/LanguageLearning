@@ -1,5 +1,11 @@
 # Bhaasa learner changelog
 
+## Phase 4G · Approved course audio · Unreleased
+
+- Install optional approved PCM WAV packs with their pinned core and practice sets. The Audio Library offers offline playback by collection, language and voice. Course clips stay out of personal recording storage, backups and exports.
+- Added synthetic tests across 11 collections and browser checks for playback, private recording isolation, history and rollback.
+- Documented the [vocabulary and guided learning plan](docs/LEARNING-PATH.md).
+
 ## Phase 4F · Reviewed practice
 
 - Added post-deployment checks for the published course UI and navigation in both languages at phone, tablet and desktop widths.

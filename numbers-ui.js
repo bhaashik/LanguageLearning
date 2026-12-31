@@ -1,3 +1,4 @@
+import {activeCourse} from './course-state.js';
 import {repositoryPanel,setupRepository} from './audio-repository.js';
 import {recordingJobs} from './recording-plan.js';
 import {saveClip,clipKey} from './audio-store.js';
@@ -10,16 +11,18 @@ function course(section){
   const pairs=section?.pairs,limit=pairs?.length??100;
   const key=section?.key??'numbers';
   return {
+    recordings:activeCourse?.recordings[key==='numbers'?'ml-numbers':key],
     library:section?.library,limit,key,KEY:`bhaasa.${key}.v1`,lang:pairs?.[0][0].language??'ml',
     name:section?.name??'Malayalam',noun:section?'entry':'number',
     plan:pairs?(from,to,s)=>rangePlaylist(pairs,from,to,s):numberPlaylist
   };
 }
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function loadSettings({KEY,limit,library}){
+function loadSettings({KEY,limit,library,recordings}){
   let settings=numberSettings({},limit);
   try{settings=numberSettings(JSON.parse(localStorage.getItem(KEY))||{},limit);}catch{}
-  if(library&&!['supplied','saved','demo','repository'].includes(settings.source))settings.source='supplied';
+  if(settings.source==='course'&&!recordings)settings.source='saved';
+  if(library&&!['supplied','saved','demo','repository','course'].includes(settings.source))settings.source='supplied';
   return settings;
 }
 function entries(section){
@@ -54,7 +57,7 @@ function controls(section){
   return `  <section class="panel numbers-controls" aria-labelledby="numbers-audio-heading"><h2 id="numbers-audio-heading">Listen &amp; save recordings</h2>
   <p>${name} and English. Play or generate clips once to save them on this device. Choose saved recordings only to avoid cloud requests.</p>
   ${config.key==='ml-phonetics'?repositoryPanel:''}
-  <form id="numbers-settings"><div class="numbers-fields"><label>Audio source<select name="source"><option value="service" ${s.source==='service'?'selected':''}>Gemini service &amp; saved recordings</option><option value="saved" ${s.source==='saved'?'selected':''}>Saved recordings only · offline</option>${config.key==='ml-phonetics'?`<option value="repository" ${s.source==='repository'?'selected':''}>Approved library · online or offline</option>`:''}<option value="supplied"  ${s.source==='supplied'?'selected':''}>My supplied recordings · offline</option><option value="demo" ${s.source==='demo'?'selected':''}>Synthetic test recordings · offline</option><option value="device"  ${s.source==='device'?'selected':''}>Device voices (read aloud)</option></select></label>
+  <form id="numbers-settings"><div class="numbers-fields"><label>Audio source<select name="source">${config.recordings?`<option value="course" ${s.source==='course'?'selected':''}>Approved course audio · offline · ${config.recordings.length} clips</option>`:''}<option value="service" ${s.source==='service'?'selected':''}>Gemini service &amp; saved recordings</option><option value="saved" ${s.source==='saved'?'selected':''}>Saved recordings only · offline</option>${config.key==='ml-phonetics'?`<option value="repository" ${s.source==='repository'?'selected':''}>Approved library · online or offline</option>`:''}<option value="supplied"  ${s.source==='supplied'?'selected':''}>My supplied recordings · offline</option><option value="demo" ${s.source==='demo'?'selected':''}>Synthetic test recordings · offline</option><option value="device"  ${s.source==='device'?'selected':''}>Device voices (read aloud)</option></select></label>
   <label>Voices<select name="voices">${[['all','Both languages · four voices'],['both',name+' · both voices'],['male',name+' · male only'],['female',name+' · female only']].map(([key,label])=>`<option value="${key}" ${s.voices===key?'selected':''}>${label}</option>`).join('')}</select></label></div>
   <div class="numbers-fields"><label>First ${noun}<select name="from">${options(rows,s.from)}</select></label>
   <label>Last ${noun}<select name="to">${options(rows,s.to)}</select></label></div>
@@ -96,6 +99,7 @@ export function setupNumbers({audio,notify},section){
   const config=course(section),{plan,KEY,key,limit,lang,name}=config;
   const targets=section&&Object.fromEntries(section.pairs.flat().map(t=>[t.id,t]));
   const root=document.querySelector('#numbers-section'),form=root.querySelector('form'),status=root.querySelector('#numbers-status'),library=new NumbersAudio(targets);
+  library.courseClips=config.recordings;
   // The number course always teaches Malayalam + English, including from the French UI.
   const connection=(section||audio.language==='ml')?audio:new AudioLibrary(notify,'ml');
   let settings=loadSettings(config),controller=null,alive=true,loading;
@@ -274,10 +278,12 @@ export function setupNumbers({audio,notify},section){
     let position='';
     try{
       save();const s={...settings},from=number||s.from,to=number||s.to,selection=single?[single]:plan(from,to,s),profile={...base()};
+      if(s.source==='course'&&!['play','one'].includes(action))throw Error('Course audio is playback only. Choose another source for generation or export.');
       let playlist=selection;
       busy(true);await loading;checkStopped(task.signal);
-      if(single||['wav','one-wav','export'].includes(action)||['saved','supplied','demo','repository'].includes(s.source)&&action!=='generate'){
+      if(single||['wav','one-wav','export'].includes(action)||['saved','supplied','demo','repository','course'].includes(s.source)&&action!=='generate'){
         playlist=library.saved(selection,profile,s);
+        if(!playlist.length&&s.source==='course')throw Error('No course clips for this selection. Try another voice, entry or audio source.');
         if(!playlist.length&&s.source==='repository')throw Error('Load the approved library or select a voice and entry available in this pack.');
         if(!playlist.length&&s.source==='demo')throw Error('Load test recordings for this section first.');
         if(!playlist.length&&s.source==='supplied')throw Error('Supply recordings for these entries and voices first.');

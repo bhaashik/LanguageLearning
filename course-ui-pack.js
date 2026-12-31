@@ -4,8 +4,9 @@ import {readIndex,pins} from './course-reader.js';
 export const coursePanel=`<details class="course-pack">
   <summary>Course data · ${activeCourse?'v'+activeCourse.version:'Original lessons'}</summary>
   <p>Malayalam and French · ${warning||'Available offline with this app.'}</p>
-  <p>Local preview · no public download is configured for v1.0.0. Choose the index and matching core ZIP together, plus optional reviewed practice ZIPs from the same release. Only versions pinned by this app can be installed. The app reloads after switching. Your progress and personal recordings stay on this device.</p>
-  <fieldset><label>Course index, core ZIP and optional practice ZIPs <input id="course-files" type="file" multiple accept=".json,.zip"></label>
+  <p>Local preview · no public download is configured for v1.0.0. Choose the index and matching core ZIP together, plus optional reviewed practice and approved audio ZIPs from the same release. Only versions pinned by this app can be installed. The app reloads after switching. Your progress and personal recordings stay on this device.</p>
+  ${Object.keys(activeCourse?.recordings||{}).length?`<p>Approved audio · ${Object.entries(activeCourse.recordings).map(([key,clips])=>key+' ('+clips.length+')').join(', ')}. Choose Approved course audio in the Audio Library for these sections. Kept separate from your recordings.</p>`:''}
+  <fieldset><label>Course index, core ZIP and optional practice or audio ZIPs <input id="course-files" type="file" multiple accept=".json,.zip"></label>
     <button class="button primary" id="course-install">Install course</button>
     <button class="button secondary" id="course-download" hidden>Download update</button>
     <button class="button secondary" id="course-rollback" ${previous?'':'disabled'}>Restore previous course</button>
@@ -33,12 +34,19 @@ export function setupCoursePanel(){
   el('install').onclick=()=>apply(async()=>{
     const files=[...el('files').files];
     const input=files.find(f=>f.name==='index.json');
-    if(files.length<2||files.length>4||!input||input.size>1024*1024)throw Error('Select index.json and one core ZIP.');
+    if(files.length<2||files.length>15||!input||input.size>1024*1024)throw Error('Select index.json and one core ZIP.');
     const index=await input.arrayBuffer();
-    const {core}=await readIndex(index);
+    const {core,index:release}=await readIndex(index);
     const zip=files.find(f=>f.name===core.name);
     if(!zip)throw Error('Select '+core.name+' with this index.');
-    return {index,zip,practice:files.filter(f=>f!==input&&f!==zip)};
+    const audio=[],practice=[];
+    for(const f of files){
+      if(f===input||f===zip)continue;
+      const meta=release.packages.find(p=>p.name===f.name);
+      if(!meta||!['audio','practice'].includes(meta.kind))throw Error('Choose matching practice or audio ZIPs.');
+      (meta.kind==='audio'?audio:practice).push(f);
+    }
+    return {index,zip,practice,audio};
   });
   el('rollback').onclick=()=>apply(()=>previous);
   el('original').onclick=()=>apply(()=>'original');

@@ -23,6 +23,12 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
         page.goto(f'http://127.0.0.1:{server.server_port}/#progress')
         page.click('.course-pack summary')
         page.evaluate('navigator.serviceWorker.ready.then(()=>true)')
+        page.evaluate("""async lang=>{
+          const {saveClip}=await import('./audio-store.js');
+          const {getCatalog}=await import('./catalog.js');
+          await saveClip(getCatalog(lang).words[0],{name:'Private',provider:'personal',model:'local',voice:'test'},
+            new Blob(['private'],{type:'audio/wav'}));
+        }""",lang)
         page.set_input_files('#course-files',[tmp/'index.json',*tmp.glob('*.zip')])
         with page.expect_navigation():
             page.click('#course-install')
@@ -37,6 +43,16 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
         assert page.evaluate('document.body.scrollWidth<=innerWidth')
         saved=page.evaluate('key=>localStorage.getItem(key)',key)
         assert '"attempts":1' in saved
+        page.evaluate("location.hash='library/words'")
+        page.select_option('#numbers-settings [name=source]','course')
+        buttons=page.locator('#entry-preview .numbers-actions button:enabled')
+        expect(buttons).to_have_count(4)
+        page.evaluate("""()=>{window.played=0;
+          const play=Audio.prototype.play;
+          Audio.prototype.play=function(){this.addEventListener('ended',()=>window.played++);return play.call(this)}}""")
+        buttons.first.click()
+        page.wait_for_function('window.played===1')
+        page.evaluate("location.hash='progress'")
         page.click('.course-pack summary')
         with page.expect_navigation():
             page.click('#course-rollback')
@@ -47,6 +63,11 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
         # savePosition updates lastAt on every page load.
         assert after["session"].pop("lastAt") >= before["session"].pop("lastAt")
         assert before==after
+        assert page.evaluate("""async()=>{
+          const {listClips}=await import('./audio-store.js');
+          const clips=await listClips();
+          return clips.length===1&&await clips[0].blob.text()==='private';
+        }""")
         page.close()
     server.shutdown()
     print('Offline practice, scoring and rollback passed.')

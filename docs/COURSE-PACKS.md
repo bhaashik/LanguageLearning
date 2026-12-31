@@ -32,7 +32,15 @@ The original 1.0.0 index contains only the core. To try real practice locally, b
 
 In Progress → Course data select index.json, its core ZIP and one or both matching language practice ZIPs together. A new installation replaces the full selection. Core-only installation removes the optional questions from view. Rollback restores the previous selection. Embedded builds and HTTPS downloads remain core-only.
 
-Choose the course language and open Progress → Reviewed practice. Each submitted catalog answer updates the existing review schedule immediately. Set position is temporary. Number questions are unscored in learner history. Lesson quizzes remain independent. Private audio ingestion and removal of learner authoring features are separate changes. Keep the original catalogs and their specialized indexes through the compatibility period.
+Choose the course language and open Progress → Reviewed practice. Each submitted catalog answer updates the existing review schedule immediately. Set position is temporary. Number questions are unscored in learner history. Lesson quizzes remain independent. Learner authoring features remain available. Keep the original catalogs and their specialized indexes through the compatibility period.
+
+## Approved course audio
+
+Build and verify a private release in LanguageLearningData using approved PCM WAV archives. Pin its index only in a trusted private build. Select the index, core, any practice sets and up to one audio package per collection together. The entire selection is checked and saved as one course. Allow space for the current and previous selections. Large packs require additional memory during verification.
+
+Choose **Audio Library → section → Audio source → Approved course audio**. Select the language, voice and range as usual. Missing slots stay unavailable. Changing the source returns to personal or repository recordings. A course pack is playback-only and does not replace ordinary lesson voices, private clips or the independent BhaasaAudio library. Switching to a course without the pack removes it from active playback. Restoring the previous course can make it available again. Rollback is not secure deletion.
+
+The public build contains no private pins or recordings. Do not distribute private course archives or their indexes through Pages.
 
 ## Tests
 
