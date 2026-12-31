@@ -1,0 +1,38 @@
+name: Verify course package compatibility
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  course:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: LanguageLearning
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: bhaashik/LanguageLearningData
+          ref: 193118a3bcf4e9382dbfebb6881a05ec985fd5e0
+          path: LanguageLearningData
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Rebuild the pinned local candidate
+        working-directory: LanguageLearningData
+        run: node publishing/release.mjs build 1.0.0
+      - name: Test the learner without publishing the candidate
+        working-directory: LanguageLearning
+        run: |
+          npm run test:course
+          npm run build:course
+          python3 -m venv "$RUNNER_TEMP/learner"
+          source "$RUNNER_TEMP/learner/bin/activate"
+          python -m pip install --quiet playwright==1.56.0
+          python -m playwright install chromium
+          python tests/course-install.py

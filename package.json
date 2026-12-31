@@ -12,6 +12,7 @@
     "dev": "node scripts/serve.mjs",
     "start": "node scripts/serve.mjs",
     "build": "node scripts/build.mjs",
+    "build:course": "node scripts/build.mjs --course",
     "firebase:build": "node firebase/build.mjs",
     "gateway:check": "node firebase/check.mjs",
     "desktop:install": "npm ci --prefix desktop --no-audit --no-fund",
@@ -23,6 +24,7 @@
     "mobile:android": "npm run android --prefix mobile",
     "mobile:ios": "npm run ios --prefix mobile",
     "speech:install": "npm ci --prefix gateway --no-audit --no-fund",
+    "test:course": "node tests/course-pack.mjs",
     "test": "node --test tests/*.test.mjs"
   },
   "engines": {

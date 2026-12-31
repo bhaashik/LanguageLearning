@@ -1,3 +1,4 @@
+import {activeCourse} from './course-state.js';
 // Malayalam cardinal forms follow SMC's mlmorph description; see docs/NUMBERS.md.
 // IPA is a broad teaching pronunciation. IAST uses Malayalam extensions ḻ, ṟ, ŭ.
 const basic=[
@@ -39,7 +40,7 @@ export function englishNumber(n){
   return n===100?'one hundred':n<20?englishOnes[n]:englishTens[Math.floor(n/10)]+(n%10?`-${englishOnes[n%10]}`:'');
 }
 const suffixes={1:'യൊന്ന്',2:'രണ്ട്',3:'മൂന്ന്',4:'നാല്',5:'യഞ്ച്',6:'യാറ്',7:'യേഴ്',8:'യെട്ട്',9:'യൊമ്പത്'};
-export const numbers=Array.from({length:100},(_,index)=>{
+export const numbers=activeCourse?.numbers.map(n=>Object.freeze(n))??Array.from({length:100},(_,index)=>{
   const value=index+1,ten=Math.floor(value/10)*10,unit=value%10,english=englishNumber(value);
   let forms,gloss;
   if(value===100)forms=['നൂറ്','nūṟŭ','nuːrɯ','nooru'];

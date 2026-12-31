@@ -1,5 +1,7 @@
 # Bhaasa · Sounds, scripts, and everyday language
 
+See [course package integration](docs/COURSE-PACKS.md) for the optional local build, offline installation and rollback.
+
 **Current source and web app: v0.7.3.** The `main` branch includes direct Firebase AI Logic with reCAPTCHA Enterprise App Check for browser OCR, TTS and ASR. [Open the current web app](https://bhaashik.github.io/LanguageLearning/) or run/build this checkout from source. The source version is recorded in [package.json](package.json).
 
 ## Downloadable test builds — v0.7.1

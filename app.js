@@ -1,3 +1,4 @@
+import {coursePanel,setupCoursePanel} from './course-ui-pack.js';
 import {collection,sections as recordingSections} from './recording-plan.js';
 import {studio,setupStudio} from './studio.js';
 import {saveLocalFile,showReceipts,copyRecording} from './locations.js';
@@ -250,6 +251,7 @@ function progressPage() {
   const done=lessons.filter(l=>completed(l.id)).length;
   return `${pageHeading('YOUR JOURNEY, AT YOUR PACE','Small steps add up.','Your progress is saved in this browser. No account, subscription, or server needed.')}
   ${backupPanel}
+  ${coursePanel}
   <div class="stats-grid">${[[done,'lessons completed'],[entries.length,'items practised'],[answers?`${Math.round(correct/answers*100)}%`:'—','answers correct'],[Object.keys(progress.activity).length,'learning days']].map(([n,label])=>`<section class="stat-card"><strong>${n}</strong><span>${label}</span></section>`).join('')}</div>
   ${scoresPanel()}${speakingSummary(progress)}${repetitionPanel(progress,allItems)}${canTrace?writingSummary():''}<div class="section-title"><h2>Your lesson notebook</h2><span>80% to complete a lesson</span></div><div class="score-list">${lessons.map(l=>`<a href="#lesson/${l.id}" class="score-row"><span>${l.title}</span><div class="progress-track"><span style="width:${(progress.lessons[l.id]||0)*100}%"></span></div><strong>${l.id in progress.lessons?`${Math.round(progress.lessons[l.id]*100)}%`:'Not started'}</strong>${completed(l.id)?icon('check'):icon('arrow')}</a>`).join('')}</div>
   <section class="backup-card"><div><h2>Keep your notebook safe.</h2><p>Clearing browser data removes your progress. Export a small backup to keep it, or move it to another device.</p>${!storageOK?'<p class="notice">Browser storage is unavailable. Export before closing this page.</p>':''}</div><div class="button-row"><button class="button primary" data-action="export">${icon('download')} Export progress</button><label class="button secondary file-button">Import backup<input type="file" id="import-progress" accept="application/json,.json"></label><button class="text-button danger" data-action="reset">Reset progress</button></div></section>`;
@@ -330,6 +332,7 @@ function render(focus=false) {
   }
   showReceipts();
   document.body.dataset.route=route();
+  if(page==="progress")setupCoursePanel();
   if(page==="progress")setupBackup(()=>{savePosition();if(!storageOK)throw Error("Progress could not be saved. Check available storage.");},value=>{restoring=value;});
   document.title=`${({learn:'Learn',numbers:'Numbers 1–100',script:'Writing system',words:'Words & phrases',grammar:'Grammar',phonetics:`Sounds of ${languageInfo.name}`,constructions:'Useful constructions',speaking:'Speak & listen',library:'Audio Library',audio:'Voices & recordings',lesson:'Lesson',item:'Explore & write',review:'Practice',progress:'Your progress',feedback:'Give feedback',connections:'Connections & models',about:'About'})[page]||'Learn'} · Bhaasa`;
   if(page==='numbers'||list||group){

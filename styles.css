@@ -111,3 +111,10 @@ html[data-native] .toast{bottom:calc(22px + env(safe-area-inset-bottom,0px))}htm
   .mobile-pages select{flex:1;min-width:0;min-height:44px;background:white;border:1px solid var(--line);border-radius:10px;padding:6px;color:inherit;font-size:16px}
   .sidebar .nav-link{min-height:44px;font-size:12px}
 }
+
+.course-pack{margin:1rem 0;padding:1rem;border:1px solid currentColor;border-radius:1rem;overflow-wrap:anywhere}
+.course-pack summary{cursor:pointer;font-weight:700}
+.course-pack fieldset{display:flex;flex-wrap:wrap;gap:.75rem;min-width:0;border:0;padding:0}
+.course-pack label{width:100%;min-width:0}
+.course-pack input{display:block;max-width:100%;margin-top:.5rem}
+.course-pack button[hidden]{display:none}

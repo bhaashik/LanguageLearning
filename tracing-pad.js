@@ -1,3 +1,4 @@
+import {activeCourse} from './course-state.js';
 import {firebaseClient} from './firebase-client.js';
 import {fitGuide,smoothPath,resample,pathLength,bounds,meaningfulInk,evaluateTrace,recognitionMatches} from './tracing.js';
 import {validateEndpoint} from './audio-store.js';
@@ -5,7 +6,7 @@ import {isNativeApp,isPagesApp,exportFile as download,helpLinkAttributes,randomI
 import {gatewayJSON,gatewayHeaders} from './gateway.js';
 import {OCR_PROVIDERS,loadOCRSettings,saveOCRSettings,ocrSelection,ocrRecognitionKey,recognitionPayload,providerLabel,normalizeOCRModel,ocrErrorMessage} from './ocr-settings.js';
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let guideData;
+let guideData=activeCourse?.tracing?Promise.resolve(activeCourse.tracing):null;
 const loadGuides=()=>guideData||=fetch(new URL('./data/tracing-guides.json',import.meta.url),{signal:AbortSignal.timeout(12000)}).then(r=>{if(!r.ok)throw Error('Practice guide unavailable');return r.json();}).catch(error=>{guideData=null;throw error;});
 export function tracingPanel(item,script,saved){const settings=loadOCRSettings(),ocr=ocrSelection(settings);return `<section class="writing-card ${script?'tracing-card':''}"><div class="card-topline"><h2>${script?'Trace. Flow. Remember.':'A space to write'}</h2><span class="small-label">FINGER, PEN, OR MOUSE</span></div><p>${script?'Follow the curved path, then try it from memory. Lift your pen only between separate strokes.':'Try the shape, then try it from memory.'}</p>
   ${script?`<div class="trace-toolbar"><button type="button" class="button secondary small" id="demo-trace" disabled>Watch the strokes</button><label class="checkbox"><input id="show-stroke-markers" type="checkbox" checked> Numbers & arrows</label></div><p id="trace-plan" class="trace-plan" role="status">Loading practice guide…</p><button type="button" class="button secondary small" id="retry-trace-guide" hidden>Retry loading practice guide</button>`:''}

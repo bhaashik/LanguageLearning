@@ -1,12 +1,15 @@
+import {activeCourse} from './course-state.js';
 import {sectionPairs,numberPairs} from './numbers.js';
 import {packZip} from './zip.js';
 
-export const sections={phonetics:'Sounds of the language',script:'Writing system',words:'Words and phrases',grammar:'Grammar',constructions:'Useful constructions',numbers:'Numbers 1–100'};
+export const sections=activeCourse?.sections??{phonetics:'Sounds of the language',script:'Writing system',words:'Words and phrases',grammar:'Grammar',constructions:'Useful constructions',numbers:'Numbers 1–100'};
 export function collection(c,lang,section){
   const items={
     phonetics:c.soundTopics.flatMap(t=>t.examples.map(text=>c.allItems.find(i=>i.kind==='word'&&i.ml===text))),
     script:c.scriptItems,words:[...c.words,...c.phrases],grammar:c.grammarItems,constructions:c.constructionItems
   };
+  const plan=activeCourse?.plans[lang+'-'+section];
+  if(plan&&section!=='numbers')items[section]=plan.entries.map(entry=>c.byId[entry.id]);
   const numbers=section==='numbers';
   return {key:numbers?'numbers':lang+'-'+section,name:numbers||lang==='ml'?'Malayalam':'French',
     pairs:numbers?numberPairs:sectionPairs(items[section]),label:sections[section],script:section==='script',library:true};

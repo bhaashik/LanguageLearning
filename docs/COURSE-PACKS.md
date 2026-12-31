@@ -1,0 +1,33 @@
+# Using course data in Bhaasa
+
+The learner supports the LanguageLearningData core package through course reader v1. The initial 1.0.0 snapshot is a local integration candidate. Rights clearance is pending. Keep candidate builds local. Normal builds use the original curriculum unless the user has installed a pinned core on this device. No public package URL is enabled.
+
+## Build locally with Node 24
+
+Use sibling checkouts named LanguageLearning and LanguageLearningData. The compatibility workflow pins the producer at 193118a3bcf4e9382dbfebb6881a05ec985fd5e0. From LanguageLearning, create the candidate once, or verify an existing copy.
+
+```sh
+(cd ../LanguageLearningData && node publishing/release.mjs build 1.0.0)
+(cd ../LanguageLearningData && node publishing/release.mjs verify course-releases/v1.0.0)
+npm run test:course
+npm run build:course
+python3 -m http.server 8080 --directory dist
+```
+
+For a different source path, append `-- /path/to/v1.0.0` to the npm commands. Serve dist/ to try the embedded pack. The development server serves source files. Run `npm run build` to restore the ordinary build output. The course command validates the package before replacing dist/. Never distribute a candidate dist/ directory.
+
+## Install or revert
+
+Use **Progress → Course data** to select the original index.json and its matching core ZIP together. The file picker accepts only versions pinned in the app. Installing reloads the app on the same origin. Use **Restore previous course** to switch back or **Use original lessons** for the bundled legacy curriculum. A second tab must reload before committing another switch.
+
+Installation keeps one previous selection in a single IndexedDB transaction in bhaasa.courses.v1. Browser storage limits apply. If the current pack cannot be verified, the learner tries the prior selection, the embedded package if present and finally the original lessons. These operations do not migrate or erase progress, private recordings, settings or the private audio repository cache. Keep regular personal backups. A separate origin has separate browser storage.
+
+## Update policy
+
+Pin the exact SHA-256 of index.json in course-reader.js after independent review. Keep prior pins for rollback. The current pin allows local testing only. Add a download URL to the newest pin only after release clearance. Use a trusted HTTPS release directory ending in a slash with cross-origin access to index.json and its core ZIP. The update button is opt-in. An index supplied by the user cannot authorize a new version. File checks also cover the whole ZIP, manifest, individual payloads, lesson references, course IDs and item ordering.
+
+This reader consumes the dependency-free core only. Practice supplements, private audio ingestion and removal of learner authoring features are separate changes. Keep the original catalogs and their specialized indexes through the compatibility period.
+
+## Tests
+
+Run `npm test` for the regular suite and `npm run test:course` for comparisons against the producer. With Chromium and Python Playwright installed, run `python3 tests/course-install.py` after building with the candidate. Optionally pass a previous learner dist/ as the first argument to seed progress using the older app. Set COURSE_DIR to override the package location.
