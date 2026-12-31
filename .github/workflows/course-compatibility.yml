@@ -26,15 +26,23 @@ jobs:
       - name: Rebuild the pinned local candidate
         working-directory: LanguageLearningData
         run: node publishing/release.mjs build 1.0.0
-      - name: Test the learner without publishing the candidate
+      - name: Compare catalogs and recording plans
+        working-directory: LanguageLearning
+        run: npm run test:course
+      - name: Build local course
+        working-directory: LanguageLearning
+        run: npm run build:course
+      - name: Use runner Chrome
+        run: |
+          python3 -m venv "$RUNNER_TEMP/learner"
+          "$RUNNER_TEMP/learner/bin/python" -m pip install --quiet playwright==1.56.0
+          ln -s "$(command -v google-chrome)" "$RUNNER_TEMP/learner/bin/chromium"
+          echo "$RUNNER_TEMP/learner/bin" >> "$GITHUB_PATH"
+      - name: Check offline installation and recovery
+        working-directory: LanguageLearning
+        run: python tests/course-install.py
+      - name: Check supplemental practice
         working-directory: LanguageLearning
         run: |
-          npm run test:course
-          npm run build:course
-          python3 -m venv "$RUNNER_TEMP/learner"
-          source "$RUNNER_TEMP/learner/bin/activate"
-          python -m pip install --quiet playwright==1.56.0
-          python -m playwright install chromium
-          python tests/course-install.py
           npm run build
           python tests/course-practice.py
