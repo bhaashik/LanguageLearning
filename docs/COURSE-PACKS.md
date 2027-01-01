@@ -4,7 +4,7 @@ The learner supports the LanguageLearningData core package through course reader
 
 ## Build locally with Node 24
 
-Use sibling checkouts named LanguageLearning and LanguageLearningData. The compatibility workflow pins the producer at b708be7c07cf5e4ba49719ed7bcac46099e9dd09. From LanguageLearning, create the candidate once, or verify an existing copy.
+Use sibling checkouts named LanguageLearning and LanguageLearningData. The compatibility workflow pins the producer at 9cf8290dc5e9efed0568d5b3c7c2d5a5741f02fc. From LanguageLearning, create the candidate once, or verify an existing copy.
 
 ```sh
 (cd ../LanguageLearningData && node publishing/release.mjs build 1.0.0)
