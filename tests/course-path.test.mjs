@@ -47,3 +47,23 @@ test('checkpoint stays separate from recall and retains best quiz score across r
   assert.deepEqual(merged.items,{});
   assert.equal(validateProgress({...original,checkpoint:'fr-set-extra'},new Set(),new Set()).checkpoint,undefined);
 });
+
+import {courseReview,missedCards} from '../guided.js';
+test('guided reviews prioritise eight oldest unique due IDs and forecast future recall',()=>{
+  const items=Array.from({length:12},(_,i)=>({id:String(i)}));
+  const steps=courseSteps([{items},{items:[items[10]]}]);
+  const progress={items:Object.fromEntries(items.map(({id})=>[id,{due:12-Number(id)}]))};
+  progress.items.hidden={due:0};
+  delete progress.items['0'];
+  const {batch,due,next}=courseReview(steps,progress,10);
+  assert.equal(due.length,10);
+  assert.deepEqual(batch,items.slice(4).reverse());
+  assert.equal(next,11);
+  assert.deepEqual(courseReview(steps,progress,0),{due:[],batch:[],next:1});
+});
+test('targeted practice uses only missed answers from completed quizzes',()=>{
+  const items=[{id:'a'},{id:'b'}];
+  const quiz={items,history:[{id:'a',correct:true},{id:'b',correct:false}]};
+  assert.deepEqual(missedCards(quiz),[]);
+  assert.deepEqual(missedCards({...quiz,done:true}),[items[1]]);
+});

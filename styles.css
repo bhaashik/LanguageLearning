@@ -129,3 +129,4 @@ html[data-native] .toast{bottom:calc(22px + env(safe-area-inset-bottom,0px))}htm
 .checkpoint{margin:1rem 0;padding:1rem;border-inline-start:4px solid var(--green);background:rgba(66,140,108,.08);border-radius:.5rem;overflow-wrap:anywhere}
 .checkpoint p{margin:.45rem 0}
 .checkpoint .button-row{flex-wrap:wrap}
+.course-review{margin-top:1rem;padding-top:1rem;border-top:1px solid currentColor}.course-review p{margin:.4rem 0}

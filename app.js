@@ -1,6 +1,6 @@
 import {activeCourse} from './course-state.js';
 import {reviewLabel} from './repetition.js';
-import {checkpointPanel,nextPath,courseSteps,stepIndex,bookmark,pathScreen,pilotWords,guidedScreen} from './guided.js';
+import {courseReview,missedCards,checkpointPanel,nextPath,courseSteps,stepIndex,bookmark,pathScreen,pilotWords,guidedScreen} from './guided.js';
 import {coursePanel,setupCoursePanel,setupReviewedPractice} from './course-ui-pack.js';
 import {collection,sections as recordingSections} from './recording-plan.js';
 import {studio,setupStudio} from './studio.js';
@@ -153,7 +153,7 @@ function pageHeading(eyebrow,title,description,extra='') {return `<div class="pa
 const steps=courseSteps(lessons);
 function pathView(){
   const index=Math.max(0,stepIndex(steps,progress.path)),{item}=steps[index];
-  const due=dueItems(progress,[...new Map(steps.map(s=>[s.item.id,s.item])).values()]).filter(i=>i.id!==item.id);
+  const due=courseReview(steps,progress).due.filter(i=>i.id!==item.id);
   const card=activeCourse?.reviewed[language]?.flatMap(b=>b.cards).find(c=>c.id===item.id);
   const clips=(activeCourse?.recordings[language+'-words']||[]).filter(c=>c.itemId===item.id&&c.text===item.ml);
   return {index,due,card,clips,steps,lessons,progress,esc,ml,playButton};
@@ -234,12 +234,22 @@ function guideAction(action){
   location.hash='learn';
   toast('End of the guided set. Your review schedule is saved.');
 }
+function courseReviewPanel(){
+  const {due,batch,next}=courseReview(steps,progress);
+  if(!due.length&&!next)return '';
+  return `<div class="course-review">
+    <strong>${due.length?due.length+' due for review':'All caught up'}</strong>
+    ${due.length?`<p>Oldest first. Your course position and lesson scores stay in place.</p>
+      <button class="button secondary" data-action="course-review">Review ${batch.length} ${batch.length===1?'card':'cards'}</button>`:
+      `<p>Next review · ${reviewLabel(next)}</p>`}
+    </div>`;
+}
 function dashboard() {
   const done=lessons.filter(l=>completed(l.id)).length;
   const next=nextLesson();
   const learned=Object.keys(progress.items).length;
   return `${pageHeading(language==='fr'?'BIENVENUE · WELCOME':'സ്വാഗതം · WELCOME','A new language.<br>A little closer.',`Find your way into ${languageInfo.name}, one sound and one useful pattern at a time.`,`<div class="edition"><span class="edition-dot"></span> THE ${languageInfo.name.toUpperCase()} EDITION</div>`)}
-    <section class="panel course-entry"><h2>Guided course</h2><p>From letters to conversations and grammar. Move through ${lessons.length} lessons with spaced recall.</p><a class="button primary" href="#path">${stepIndex(steps,progress.path)>=0?'Continue course':'Start course'}</a>${checkpointPanel(lessons,progress,esc)}</section>
+    <section class="panel course-entry"><h2>Guided course</h2><p>From letters to conversations and grammar. Move through ${lessons.length} lessons with spaced recall.</p><a class="button primary" href="#path">${stepIndex(steps,progress.path)>=0?'Continue course':'Start course'}</a>${courseReviewPanel()}${checkpointPanel(lessons,progress,esc)}</section>
     <section class="panel course-entry"><h2>Guided practice</h2><p>Ten short units with five words each. Return here to continue at any time.</p><a class="button primary" href="#guided">${progress.guide?'Continue guided practice':'Start guided practice'}</a></section>
     <section class="panel course-entry"><h2>Use a sentence today.</h2><p>Learn function words, inflections, and constraints in Useful constructions. Listen, practise grammar, then try speaking.</p><a class="button secondary" href="#constructions">Explore useful constructions</a></section><div class="dashboard-grid"><div class="dashboard-main">
     <section class="hero-card" aria-labelledby="hero-title"><div class="hero-copy"><span class="pill">${done?'YOUR NEXT SMALL STEP':'START WITH THE BASICS'}</span><h2 id="hero-title">${done?esc(next.title):'Every word begins<br>with a letter.'}</h2><p>${done?esc(next.subtitle):language==='ml'?'Meet the curves, sounds, and little details <br>of the Malayalam writing system.':'Meet French spelling, sounds, and useful sentence patterns.'}</p><a class="button cream" href="#lesson/${next.id}">${done?'Continue learning':'Begin your first lesson'} ${icon('arrow')}</a><span class="hero-meta">5–8 minutes <span>·</span> At your own pace</span></div><div class="hero-art" aria-hidden="true"><span class="orbit orbit-one"></span><span class="orbit orbit-two"></span><span class="hero-letter" lang="${language}">${language==='fr'?'A':'അ'}</span><span class="art-caption">a / THE FIRST LETTER</span><span class="art-dot"></span></div></section>
@@ -314,10 +324,10 @@ function reviewPage() {
   <div class="review-grid"><section class="review-card"><span class="pill light">YOUR REVIEW</span><div class="review-count">${review.length}<span>items due</span></div><h2>${review.length?'Ready for another look?':'A little space to remember.'}</h2><p>${review.length?'These items are ready to revisit. Missed answers return sooner; correct answers get more time.':practised?'Your reviews are up to date. You can practise learned items again whenever you like.':'Start with a lesson to build your review collection. Your answers will shape what comes back next.'}</p><button class="button primary" data-action="due-quiz" ${!practised?'disabled':''}>${review.length?'Review due items':'Practise learned items'} ${icon('arrow')}</button></section>
   <section class="practice-options"><h2>Or pick a starting point</h2>${[['vowels','Vowel recognition',`Match a ${languageInfo.name} letter to its name or reading.`],['words','Everyday words','Read a word and choose its meaning.'],['phrases','Useful phrases','Make sense of a whole sentence.']].map(([id,t,d])=>`<button class="practice-option" data-practice="${id}"><span><strong>${t}</strong><small>${d}</small></span>${icon('arrow')}</button>`).join('')}<p class="section-note">These are reading and recall exercises. Listen buttons are optional pronunciation aids, not listening tests.</p></section></div>${repetitionPanel(progress,allItems)}`;
 }
-function startQuiz(items,lessonId=null,guided=false) {
+function startQuiz(items,lessonId=null,guided=false,ordered=false) {
   if(!items.length)return;
   const pool=items.length>3?items:allItems.filter(i=>i.kind===items[0].kind);
-  quiz={guided,items:shuffle(items).slice(0,Math.min(8,items.length)),pool,index:0,score:0,answered:false,selection:null,lessonId,done:false,history:[]};
+  quiz={guided,items:(ordered?items:shuffle(items)).slice(0,Math.min(8,items.length)),pool,index:0,score:0,answered:false,selection:null,lessonId,done:false,history:[]};
   quiz.options=quizChoices(quiz.items[0],pool);
   if(route()==='review')render();else location.hash='review';
 }
@@ -327,9 +337,11 @@ function quizChoices(item,pool) {
 }
 function quizPage() {
   if(quiz.done) {
+    const missed=missedCards(quiz);
+    const retry=quiz.guided&&missed.length?`<button class="button secondary" data-action="retry-missed">Practise missed cards (${missed.length})</button>`:'';
     const passed=quiz.score/quiz.items.length>=.8;
     return `${pageHeading('A LITTLE MORE FAMILIAR',passed?'Look how far you’ve come.':'Every attempt is practice.','Take another look at anything that felt unfamiliar. There’s no rush.')}
-    <section class="result-card"><div class="result-symbol">${icon(passed?'check':'leaf')}</div><h2>${quiz.score} out of ${quiz.items.length}</h2><p>${quiz.lessonId?(passed?'Lesson complete. You can revisit it anytime.':'A score of 80% completes this lesson. Your best score is saved; try again when you’re ready.'):'Your review schedule has been updated. Missed items are ready to revisit now.'}</p><div class="button-row">${quiz.guided?'<a class="button primary" href="#path">Resume guided course</a>':''}<button class="button ${quiz.guided?'secondary':'primary'}" data-action="retry-quiz">Practise again ${icon('arrow')}</button><a class="button secondary" href="#learn">Back to learning</a></div></section><section class="answer-key-list"><div class="section-title"><h2>All correct answers for this exercise</h2><span>${quiz.items.length} answers</span></div>${quiz.items.map((item,i)=>`<article class="panel correct-answer"><span class="eyebrow">QUESTION ${i+1} · ${quiz.history[i]?.correct?'CORRECT':'REVISIT'}</span>${item.question?`<h3>${esc(item.question)}</h3>`:''}<div>${ml(item.ml)}<strong>${esc(answerFor(item))}</strong>${playButton(item,true)}</div><p>Your answer: ${esc(quiz.history[i]?.choice||'—')}</p>${item.explanation?`<p>${esc(item.explanation)}</p>`:''}${linguistic(item)}</article>`).join('')}</section>`;
+    <section class="result-card"><div class="result-symbol">${icon(passed?'check':'leaf')}</div><h2>${quiz.score} out of ${quiz.items.length}</h2><p>${quiz.lessonId?(passed?'Lesson complete. You can revisit it anytime.':'A score of 80% completes this lesson. Your best score is saved; try again when you’re ready.'):'Your review schedule has been updated. Missed items are ready to revisit now.'}</p>${retry&&quiz.lessonId?'<p>Targeted practice updates recall only. Retake the full quiz to improve your lesson score.</p>':''}<div class="button-row">${retry}${quiz.guided?'<a class="button primary" href="#path">Resume guided course</a>':''}<button class="button ${quiz.guided?'secondary':'primary'}" data-action="retry-quiz">Practise again ${icon('arrow')}</button><a class="button secondary" href="#learn">Back to learning</a></div></section><section class="answer-key-list"><div class="section-title"><h2>All correct answers for this exercise</h2><span>${quiz.items.length} answers</span></div>${quiz.items.map((item,i)=>`<article class="panel correct-answer"><span class="eyebrow">QUESTION ${i+1} · ${quiz.history[i]?.correct?'CORRECT':'REVISIT'}</span>${item.question?`<h3>${esc(item.question)}</h3>`:''}<div>${ml(item.ml)}<strong>${esc(answerFor(item))}</strong>${playButton(item,true)}</div><p>Your answer: ${esc(quiz.history[i]?.choice||'—')}</p>${item.explanation?`<p>${esc(item.explanation)}</p>`:''}${linguistic(item)}</article>`).join('')}</section>`;
   }
   const item=quiz.items[quiz.index];
   const correct=answerFor(item);
@@ -572,6 +584,13 @@ $('#app').addEventListener('click',async e=>{
   switch(button.dataset.action) {
     case 'previous-card':studyIndex=Math.max(0,studyIndex-1);render();break;
     case 'next-card': {const l=lessons.find(l=>l.id===button.dataset.lesson);if(studyIndex===l.items.length-1)startQuiz(l.items,l.id);else{studyIndex++;render();}break;}
+    case 'course-review': {
+      const {batch}=courseReview(steps,progress);
+      if(batch.length)startQuiz(batch,null,true,true);
+      else render();
+      break;
+    }
+    case 'retry-missed':startQuiz(missedCards(quiz),null,true);break;
     case 'due-quiz': {const items=due();startQuiz(items.length?items:allItems.filter(i=>progress.items[i.id]));break;}
     case 'quiz-next':
       if(!quiz?.answered)return;

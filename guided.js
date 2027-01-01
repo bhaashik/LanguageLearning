@@ -111,3 +111,17 @@ export function checkpointPanel(lessons,progress,esc){
     <div class="button-row"><button class="button secondary" data-checkpoint="${esc(lesson.id)}">${best===undefined?'Take':'Retake'} quiz · ${Math.min(8,lesson.items.length)} questions</button>
     <button class="text-button" data-path="dismiss">Dismiss</button></div></aside>`;
 }
+
+// One schedule per item, even when a vocabulary lesson reuses a course word.
+export function courseReview(steps,progress,now=Date.now()){
+  const unique=new Map(steps.map(({item})=>[item.id,item]));
+  const scheduled=[...unique.values()].filter(i=>progress.items[i.id])
+    .sort((a,b)=>progress.items[a.id].due-progress.items[b.id].due);
+  const due=scheduled.filter(i=>progress.items[i.id].due<=now);
+  return {due,batch:due.slice(0,8),next:progress.items[scheduled[due.length]?.id]?.due};
+}
+
+export function missedCards(quiz){
+  return quiz?.done?quiz.items.filter((item,index)=>quiz.history[index]?.id===item.id&&
+    quiz.history[index].correct===false):[];
+}

@@ -85,13 +85,36 @@ with sync_playwright() as pw:
         p.click('[data-action="exit-quiz"]')
         expect(p.locator('.guide h2')).to_have_text(saved)
         checkpoint.click()
-        p.locator('[data-answer]').first.click()
+        key='bhaasa.progress.v2' if lang=='ml' else 'bhaasa.progress.fr.v2'
+        def progress():
+            return p.evaluate('k=>JSON.parse(localStorage[k])',key)
+        def miss():
+            p.wait_for_selector('[data-answer]')
+            wrong=p.evaluate('''async k=>{
+                const {catalog}=await import('./catalog.js')
+                const {answerFor}=await import('./learning.js')
+                const q=JSON.parse(localStorage[k]).ui.quiz
+                return q.options.findIndex(v=>v!==answerFor(catalog.byId[q.items[q.index]]))
+            }''',key)
+            assert wrong>=0
+            p.click(f'[data-answer="{wrong}"]')
+        miss()
         p.reload()
         for _ in range(8):
             p.click('[data-action="quiz-next"]')
             if p.locator('.result-card').count():
                 break
             p.locator('[data-answer]').first.click()
+        before=progress()
+        missed={h['id'] for h in before['ui']['quiz']['history'] if not h['correct']}
+        p.click('[data-action="retry-missed"]')
+        p.reload()
+        p.wait_for_selector('[data-answer]')
+        assert set(progress()['ui']['quiz']['items'])==missed
+        for _ in missed:
+            miss()
+            p.click('[data-action="quiz-next"]')
+        assert progress()['lessons']==before['lessons']
         p.click('.result-card a[href="#path"]')
         expect(p.locator('.guide h2')).to_have_text(saved)
         expect(p.locator('.checkpoint')).to_contain_text('Best')
@@ -101,6 +124,12 @@ with sync_playwright() as pw:
         for width in [360,768,1280]:
             p.set_viewport_size({'width':width,'height':750})
             assert p.evaluate('document.body.scrollWidth<=innerWidth')
+        p.click('main a[href="#learn"]')
+        p.click('[data-action="course-review"]')
+        p.wait_for_selector('[data-answer]')
+        assert missed.issubset(progress()['ui']['quiz']['items'])
+        p.click('[data-action="exit-quiz"]')
+        expect(p.locator('.guide h2')).to_have_text(saved)
         p.click('main a[href="#learn"]')
         p.click('a[href="#guided"]')
         expect(p.locator('#guide-unit')).to_have_value('40')

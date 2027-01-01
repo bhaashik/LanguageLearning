@@ -1,5 +1,10 @@
 # Bhaasa learner changelog
 
+## Phase 6E · Guided review sessions · Unreleased
+
+- Start a short review from the guided course dashboard. Practise up to eight unique due cards, oldest first, or see when the next card is due.
+- Retry missed checkpoint questions separately. Targeted practice updates recall while keeping the best lesson score and course bookmark intact.
+
 ## Phase 6D · Guided lesson checkpoints
 
 - Offer an optional quiz after rating the last card of a lesson. Continue directly, take the quiz, or dismiss the latest checkpoint. Quiz results show the best score and link back to the saved course position.
