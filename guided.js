@@ -58,6 +58,7 @@ export function pathScreen({steps,lessons,index,progress,due,card,clips,esc,ml,p
       `<option value="${i}" ${unit===i?'selected':''}>${i+1} · ${esc(l.title)}</option>`).join('')}</select></label>
     <p>Card ${offset+1} of ${lesson.items.length} · ${covered} practised</p>
     <progress max="${lesson.items.length}" value="${covered}" aria-label="Cards practised in lesson"></progress>
+    ${review?'<p>After this review, continue with '+esc(state.resume.lesson===lesson.id?'this lesson':steps[stepIndex(steps,state.resume)].lesson.title)+'.</p>':''}
     ${review?button('resume','Return to course'):due.length?button('due','Review one · '+due.length+' due'):''}
     <h2>${card?esc(card.question):ml(item.ml)}</h2>
     ${!card||show?playButton(item)+clips.map((c,i)=>button('clip-'+i,'Course audio · '+esc(c.gender))).join(''):''}
@@ -65,8 +66,32 @@ export function pathScreen({steps,lessons,index,progress,due,card,clips,esc,ml,p
       ${card?'<p>'+esc(card.hint)+'</p>':''}
       <div class="button-row">${button('miss','Practise again')}${button('hit','I remembered')}</div>`:
       `<p>${card?'Recall the answer.':'Recall the sound or meaning.'}</p>${button('show','Show answer')}`}
+    <details><summary>Due reviews · ${state?.manual?'Manual':'Automatic'}</summary>
+    <p>Automatic mode adds one overdue card after at least three ratings. You can return to the course without rating it. Manual mode leaves reviews to you.</p>
+    ${button('mode',state?.manual?'Turn on automatic reviews':'Switch to manual reviews')}</details>
     <p>Rating saves your recall and advances automatically. Missed cards are due now. Successful reviews spread out over 1, 3, 7, 14 and 30 days.</p>
     <div class="button-row">${!review&&index?button('back','Back'):''}${!review&&index+1<steps.length?button('skip','Skip without rating'):''}
     <a href="#lesson/${esc(lesson.id)}">Take lesson quiz</a></div>
     </section>`;
+}
+
+// Count rated course cards only. A review never triggers another review.
+export function nextPath(steps,index,progress,now=Date.now()){
+  const {manual=false,count=0,resume}=progress.path||{};
+  const returning=steps[stepIndex(steps,resume)];
+  const next=returning||steps[index+1];
+  if(!next)return null;
+  if(manual||returning)return {...bookmark(next),manual,count:0};
+  const rated=Math.min(count+1,3);
+  if(rated===3){
+    const avoid=new Set([...progress.recent.slice(-2),next.item.id]);
+    let oldest;
+    for(const step of steps){
+      const {id}=step.item;
+      const due=progress.items[id]?.due;
+      if(!avoid.has(id)&&due<=now&&(!oldest||due<progress.items[oldest.item.id].due))oldest=step;
+    }
+    if(oldest)return {...bookmark(oldest,false,next),count:0};
+  }
+  return {...bookmark(next),count:rated};
 }

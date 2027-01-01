@@ -37,6 +37,8 @@ export function validateProgress(value, validIds, lessonIds,language=value?.lang
     const position=p=>p&&knownItem(p.id)&&(lessonIds.has(p.lesson)||supplementalId(p.lesson,language,'set'));
     const path=value.path;
     if(position(path))clean.path={id:path.id,lesson:path.lesson,reveal:path.reveal===true,
+      ...(typeof path.manual==='boolean'?{manual:path.manual}:{}),
+      ...(Number.isInteger(path.count)&&path.count>=0&&path.count<=3?{count:path.count}:{}),
       ...(position(path.resume)?{resume:{id:path.resume.id,lesson:path.resume.lesson,reveal:false}}:{})};
     if(validIds.has(value.guide?.id))clean.guide={id:value.guide.id,reveal:value.guide.reveal===true,...(validIds.has(value.guide.resume)?{resume:value.guide.resume}:{})};
     clean.recent=Array.isArray(value.recent)?value.recent.filter(id=>validIds.has(id)).slice(-8):[];

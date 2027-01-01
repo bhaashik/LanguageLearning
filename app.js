@@ -1,5 +1,6 @@
 import {activeCourse} from './course-state.js';
-import {courseSteps,stepIndex,bookmark,pathScreen,pilotWords,guidedScreen} from './guided.js';
+import {reviewLabel} from './repetition.js';
+import {nextPath,courseSteps,stepIndex,bookmark,pathScreen,pilotWords,guidedScreen} from './guided.js';
 import {coursePanel,setupCoursePanel,setupReviewedPractice} from './course-ui-pack.js';
 import {collection,sections as recordingSections} from './recording-plan.js';
 import {studio,setupStudio} from './studio.js';
@@ -157,11 +158,15 @@ function pathView(){
   const clips=(activeCourse?.recordings[language+'-words']||[]).filter(c=>c.itemId===item.id&&c.text===item.ml);
   return {index,due,card,clips,steps,lessons,progress,esc,ml,playButton};
 }
-function movePath(step,reveal=false,resume){
-  if(!step)return;
-  progress={...progress,path:bookmark(step,reveal,resume)};
+function setPath(path){
+  progress={...progress,path};
   save();
   render(true);
+}
+function movePath(step,reveal=false,resume){
+  if(!step)return;
+  setPath({...bookmark(step,reveal,resume),manual:!!progress.path?.manual,
+    count:resume?0:progress.path?.count||0});
 }
 function pathAction(action){
   const {index,due,clips}=pathView(),step=steps[index];
@@ -171,16 +176,24 @@ function pathAction(action){
     if(clip)audio.playBlob(clip.blob).catch(()=>toast('Course audio unavailable.'));
     return;
   }
+  if(action==='mode')return setPath({...bookmark(step,progress.path?.reveal,resume),
+    manual:!progress.path?.manual,count:0});
   if(action==='show')return movePath(step,true,resume);
   if(action==='resume')return movePath(resume);
   if(action==='back')return movePath(steps[index-1]);
   if(action==='skip')return movePath(steps[index+1]);
   if(action==='due')return movePath(steps.find(s=>s.item.id===due[0]?.id),false,step);
   if(!progress.path?.reveal||!['hit','miss'].includes(action))return;
-  progress=recordAnswer(progress,step.item.id,action==='hit',Date.now(),step.item.section);
-  if(resume||steps[index+1])return movePath(resume||steps[index+1]);
+  const now=Date.now();
+  progress=recordAnswer(progress,step.item.id,action==='hit',now,step.item.section);
+  const next=nextPath(steps,index,progress,now);
+  if(next){
+    setPath(next);
+    toast('Next review · '+reviewLabel(progress.items[step.item.id].due,now));
+    return;
+  }
   const pending=steps.find(s=>!progress.items[s.item.id]||progress.items[s.item.id].due<=Date.now());
-  progress={...progress,path:bookmark(pending||steps[0])};
+  progress={...progress,path:{...bookmark(pending||steps[0]),manual:!!progress.path?.manual,count:0}};
   save();
   location.hash='learn';
   toast(pending?'End of course. Continue for skipped or due cards.':'Course reviewed. Your recall schedule is saved.');
