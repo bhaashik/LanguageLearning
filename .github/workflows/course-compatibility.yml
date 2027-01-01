@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: bhaashik/LanguageLearningData
-          ref: 9cf8290dc5e9efed0568d5b3c7c2d5a5741f02fc
+          ref: 9594bb9ed1b5ce9239f4641cf76439c3f5d4e132
           path: LanguageLearningData
           persist-credentials: false
       - uses: actions/setup-node@v4
