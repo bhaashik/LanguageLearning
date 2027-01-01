@@ -1,12 +1,12 @@
 # Bhaasa learner changelog
 
-## Phase 6C · Automatic spaced reviews · Unreleased
+## Phase 6C · Automatic spaced reviews
 
 - Guided courses now mix in one due review after at least three course ratings. The oldest eligible card comes first. The next course card and the two most recent answers are excluded.
 - Resume the course after a review or return without rating. The review position, rating counter and choice of automatic or manual reviews survive reloads and progress exports.
 - Show the next review interval after a rating. Existing review dates, quiz scores and recordings require no migration.
 
-## Phase 6B · Guided course and Phase 5F support · Unreleased
+## Phase 6B · Guided course and Phase 5F support
 
 - Follow the current Malayalam or French lesson sequence with automatic transitions, back, skip, lesson selection and due reviews that return to the saved card. Ratings share the existing recall schedule. Lesson quiz scores and the 50-word pilot remain independent.
 - Use matching reviewed prompts, hints and optional approved word audio from installed courses. Keep course bookmarks in local progress and backups, including during rollback.
