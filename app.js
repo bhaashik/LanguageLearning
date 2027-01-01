@@ -1,6 +1,6 @@
 import {activeCourse} from './course-state.js';
 import {reviewLabel} from './repetition.js';
-import {nextPath,courseSteps,stepIndex,bookmark,pathScreen,pilotWords,guidedScreen} from './guided.js';
+import {checkpointPanel,nextPath,courseSteps,stepIndex,bookmark,pathScreen,pilotWords,guidedScreen} from './guided.js';
 import {coursePanel,setupCoursePanel,setupReviewedPractice} from './course-ui-pack.js';
 import {collection,sections as recordingSections} from './recording-plan.js';
 import {studio,setupStudio} from './studio.js';
@@ -171,6 +171,12 @@ function movePath(step,reveal=false,resume){
 function pathAction(action){
   const {index,due,clips}=pathView(),step=steps[index];
   const resume=steps[stepIndex(steps,progress.path?.resume)];
+  if(action==='dismiss'){
+    delete progress.checkpoint;
+    save();
+    render(true);
+    return;
+  }
   if(action.startsWith('clip-')){
     const clip=clips[Number(action.slice(5))];
     if(clip)audio.playBlob(clip.blob).catch(()=>toast('Course audio unavailable.'));
@@ -186,6 +192,8 @@ function pathAction(action){
   if(!progress.path?.reveal||!['hit','miss'].includes(action))return;
   const now=Date.now();
   progress=recordAnswer(progress,step.item.id,action==='hit',now,step.item.section);
+  if(!resume&&step.offset===step.lesson.items.length-1)
+    progress={...progress,checkpoint:step.lesson.id};
   const next=nextPath(steps,index,progress,now);
   if(next){
     setPath(next);
@@ -231,7 +239,7 @@ function dashboard() {
   const next=nextLesson();
   const learned=Object.keys(progress.items).length;
   return `${pageHeading(language==='fr'?'BIENVENUE · WELCOME':'സ്വാഗതം · WELCOME','A new language.<br>A little closer.',`Find your way into ${languageInfo.name}, one sound and one useful pattern at a time.`,`<div class="edition"><span class="edition-dot"></span> THE ${languageInfo.name.toUpperCase()} EDITION</div>`)}
-    <section class="panel course-entry"><h2>Guided course</h2><p>From letters to conversations and grammar. Move through ${lessons.length} lessons with spaced recall.</p><a class="button primary" href="#path">${stepIndex(steps,progress.path)>=0?'Continue course':'Start course'}</a></section>
+    <section class="panel course-entry"><h2>Guided course</h2><p>From letters to conversations and grammar. Move through ${lessons.length} lessons with spaced recall.</p><a class="button primary" href="#path">${stepIndex(steps,progress.path)>=0?'Continue course':'Start course'}</a>${checkpointPanel(lessons,progress,esc)}</section>
     <section class="panel course-entry"><h2>Guided practice</h2><p>Ten short units with five words each. Return here to continue at any time.</p><a class="button primary" href="#guided">${progress.guide?'Continue guided practice':'Start guided practice'}</a></section>
     <section class="panel course-entry"><h2>Use a sentence today.</h2><p>Learn function words, inflections, and constraints in Useful constructions. Listen, practise grammar, then try speaking.</p><a class="button secondary" href="#constructions">Explore useful constructions</a></section><div class="dashboard-grid"><div class="dashboard-main">
     <section class="hero-card" aria-labelledby="hero-title"><div class="hero-copy"><span class="pill">${done?'YOUR NEXT SMALL STEP':'START WITH THE BASICS'}</span><h2 id="hero-title">${done?esc(next.title):'Every word begins<br>with a letter.'}</h2><p>${done?esc(next.subtitle):language==='ml'?'Meet the curves, sounds, and little details <br>of the Malayalam writing system.':'Meet French spelling, sounds, and useful sentence patterns.'}</p><a class="button cream" href="#lesson/${next.id}">${done?'Continue learning':'Begin your first lesson'} ${icon('arrow')}</a><span class="hero-meta">5–8 minutes <span>·</span> At your own pace</span></div><div class="hero-art" aria-hidden="true"><span class="orbit orbit-one"></span><span class="orbit orbit-two"></span><span class="hero-letter" lang="${language}">${language==='fr'?'A':'അ'}</span><span class="art-caption">a / THE FIRST LETTER</span><span class="art-dot"></span></div></section>
@@ -306,10 +314,10 @@ function reviewPage() {
   <div class="review-grid"><section class="review-card"><span class="pill light">YOUR REVIEW</span><div class="review-count">${review.length}<span>items due</span></div><h2>${review.length?'Ready for another look?':'A little space to remember.'}</h2><p>${review.length?'These items are ready to revisit. Missed answers return sooner; correct answers get more time.':practised?'Your reviews are up to date. You can practise learned items again whenever you like.':'Start with a lesson to build your review collection. Your answers will shape what comes back next.'}</p><button class="button primary" data-action="due-quiz" ${!practised?'disabled':''}>${review.length?'Review due items':'Practise learned items'} ${icon('arrow')}</button></section>
   <section class="practice-options"><h2>Or pick a starting point</h2>${[['vowels','Vowel recognition',`Match a ${languageInfo.name} letter to its name or reading.`],['words','Everyday words','Read a word and choose its meaning.'],['phrases','Useful phrases','Make sense of a whole sentence.']].map(([id,t,d])=>`<button class="practice-option" data-practice="${id}"><span><strong>${t}</strong><small>${d}</small></span>${icon('arrow')}</button>`).join('')}<p class="section-note">These are reading and recall exercises. Listen buttons are optional pronunciation aids, not listening tests.</p></section></div>${repetitionPanel(progress,allItems)}`;
 }
-function startQuiz(items,lessonId=null) {
+function startQuiz(items,lessonId=null,guided=false) {
   if(!items.length)return;
   const pool=items.length>3?items:allItems.filter(i=>i.kind===items[0].kind);
-  quiz={items:shuffle(items).slice(0,Math.min(8,items.length)),pool,index:0,score:0,answered:false,selection:null,lessonId,done:false,history:[]};
+  quiz={guided,items:shuffle(items).slice(0,Math.min(8,items.length)),pool,index:0,score:0,answered:false,selection:null,lessonId,done:false,history:[]};
   quiz.options=quizChoices(quiz.items[0],pool);
   if(route()==='review')render();else location.hash='review';
 }
@@ -321,7 +329,7 @@ function quizPage() {
   if(quiz.done) {
     const passed=quiz.score/quiz.items.length>=.8;
     return `${pageHeading('A LITTLE MORE FAMILIAR',passed?'Look how far you’ve come.':'Every attempt is practice.','Take another look at anything that felt unfamiliar. There’s no rush.')}
-    <section class="result-card"><div class="result-symbol">${icon(passed?'check':'leaf')}</div><h2>${quiz.score} out of ${quiz.items.length}</h2><p>${quiz.lessonId?(passed?'Lesson complete. You can revisit it anytime.':'A score of 80% completes this lesson. Your best score is saved; try again when you’re ready.'):'Your review schedule has been updated. Missed items are ready to revisit now.'}</p><div class="button-row"><button class="button primary" data-action="retry-quiz">Practise again ${icon('arrow')}</button><a class="button secondary" href="#learn">Back to learning</a></div></section><section class="answer-key-list"><div class="section-title"><h2>All correct answers for this exercise</h2><span>${quiz.items.length} answers</span></div>${quiz.items.map((item,i)=>`<article class="panel correct-answer"><span class="eyebrow">QUESTION ${i+1} · ${quiz.history[i]?.correct?'CORRECT':'REVISIT'}</span>${item.question?`<h3>${esc(item.question)}</h3>`:''}<div>${ml(item.ml)}<strong>${esc(answerFor(item))}</strong>${playButton(item,true)}</div><p>Your answer: ${esc(quiz.history[i]?.choice||'—')}</p>${item.explanation?`<p>${esc(item.explanation)}</p>`:''}${linguistic(item)}</article>`).join('')}</section>`;
+    <section class="result-card"><div class="result-symbol">${icon(passed?'check':'leaf')}</div><h2>${quiz.score} out of ${quiz.items.length}</h2><p>${quiz.lessonId?(passed?'Lesson complete. You can revisit it anytime.':'A score of 80% completes this lesson. Your best score is saved; try again when you’re ready.'):'Your review schedule has been updated. Missed items are ready to revisit now.'}</p><div class="button-row">${quiz.guided?'<a class="button primary" href="#path">Resume guided course</a>':''}<button class="button ${quiz.guided?'secondary':'primary'}" data-action="retry-quiz">Practise again ${icon('arrow')}</button><a class="button secondary" href="#learn">Back to learning</a></div></section><section class="answer-key-list"><div class="section-title"><h2>All correct answers for this exercise</h2><span>${quiz.items.length} answers</span></div>${quiz.items.map((item,i)=>`<article class="panel correct-answer"><span class="eyebrow">QUESTION ${i+1} · ${quiz.history[i]?.correct?'CORRECT':'REVISIT'}</span>${item.question?`<h3>${esc(item.question)}</h3>`:''}<div>${ml(item.ml)}<strong>${esc(answerFor(item))}</strong>${playButton(item,true)}</div><p>Your answer: ${esc(quiz.history[i]?.choice||'—')}</p>${item.explanation?`<p>${esc(item.explanation)}</p>`:''}${linguistic(item)}</article>`).join('')}</section>`;
   }
   const item=quiz.items[quiz.index];
   const correct=answerFor(item);
@@ -544,6 +552,11 @@ $('#app').addEventListener('click',async e=>{
   if(e.target.closest('.skip')){e.preventDefault();$('#main').focus();return;}
   const button=e.target.closest('button,[data-action]');if(!button||button.disabled)return;
   if(button.dataset.audio||button.dataset.device||button.dataset.clipPlay||button.dataset.clipDelete){await handleAudioClick(button);return;}
+  if(button.dataset.checkpoint){
+    const lesson=lessons.find(l=>l.id===button.dataset.checkpoint);
+    if(lesson)startQuiz(lesson.items,lesson.id,true);
+    return;
+  }
   if(button.dataset.path)return pathAction(button.dataset.path);
   if(button.dataset.guide)return guideAction(button.dataset.guide);
   if(button.dataset.speak){numbersPause();speak(button.dataset.speak);return;}
@@ -565,8 +578,11 @@ $('#app').addEventListener('click',async e=>{
       if(quiz.index===quiz.items.length-1){quiz.done=true;if(quiz.lessonId){progress=finishLesson(progress,quiz.lessonId,quiz.score,quiz.items.length);save();}}
       else{quiz.index++;quiz.answered=false;quiz.selection=null;quiz.options=quizChoices(quiz.items[quiz.index],quiz.pool);}
       render();$('#main').focus({preventScroll:true});break;
-    case 'retry-quiz':startQuiz(quiz.items,quiz.lessonId);break;
-    case 'exit-quiz':quiz=null;render();break;
+    case 'retry-quiz':startQuiz(quiz.items,quiz.lessonId,quiz.guided);break;
+    case 'exit-quiz':
+      if(quiz?.guided){quiz=null;location.hash='path';}
+      else{quiz=null;render();}
+      break;
     case 'undo-stroke':canvasActions.undo?.();break;
     case 'clear-canvas':canvasActions.clear?.();break;
     case 'dismiss-recap':showRecap=false;render();break;

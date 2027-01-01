@@ -79,6 +79,25 @@ with sync_playwright() as pw:
         step('mode')
         p.reload()
         expect(p.locator('.guide summary')).to_contain_text('Manual')
+        saved=p.inner_text('.guide h2')
+        checkpoint=p.locator('.checkpoint [data-checkpoint]')
+        checkpoint.click()
+        p.click('[data-action="exit-quiz"]')
+        expect(p.locator('.guide h2')).to_have_text(saved)
+        checkpoint.click()
+        p.locator('[data-answer]').first.click()
+        p.reload()
+        for _ in range(8):
+            p.click('[data-action="quiz-next"]')
+            if p.locator('.result-card').count():
+                break
+            p.locator('[data-answer]').first.click()
+        p.click('.result-card a[href="#path"]')
+        expect(p.locator('.guide h2')).to_have_text(saved)
+        expect(p.locator('.checkpoint')).to_contain_text('Best')
+        step('dismiss')
+        p.reload()
+        expect(p.locator('.checkpoint')).to_have_count(0)
         for width in [360,768,1280]:
             p.set_viewport_size({'width':width,'height':750})
             assert p.evaluate('document.body.scrollWidth<=innerWidth')

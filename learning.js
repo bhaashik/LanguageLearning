@@ -34,6 +34,7 @@ export function validateProgress(value, validIds, lessonIds,language=value?.lang
     if (/^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isSafeInteger(count) && count > 0) clean.activity[day]=count;
   }
   if(value.version===2) {
+    if(lessonIds.has(value.checkpoint)||supplementalId(value.checkpoint,language,'set'))clean.checkpoint=value.checkpoint;
     const position=p=>p&&knownItem(p.id)&&(lessonIds.has(p.lesson)||supplementalId(p.lesson,language,'set'));
     const path=value.path;
     if(position(path))clean.path={id:path.id,lesson:path.lesson,reveal:path.reveal===true,

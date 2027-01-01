@@ -1,5 +1,10 @@
 # Bhaasa learner changelog
 
+## Phase 6D · Guided lesson checkpoints · Unreleased
+
+- Offer an optional quiz after rating the last card of a lesson. Continue directly, take the quiz, or dismiss the latest checkpoint. Quiz results show the best score and link back to the saved course position.
+- Preserve the existing 80% completion threshold, recall schedule and lesson IDs. Keep the latest checkpoint in progress exports and across course rollback.
+
 ## Phase 6C · Automatic spaced reviews
 
 - Guided courses now mix in one due review after at least three course ratings. The oldest eligible card comes first. The next course card and the two most recent answers are excluded.

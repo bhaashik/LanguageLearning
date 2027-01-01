@@ -96,7 +96,7 @@ export function mergeProgress(a,b){
         requests:judged+total('unclear:'+id),readings:[...readings.values()].slice(-20)}};
   });
   const activity=union(a.activity,b.activity,(_,__,day)=>total('day:'+day));
-  return {...a,...(!a.path&&b.path?{path:b.path}:{}),...(!a.guide&&b.guide?{guide:b.guide}:{}),counts,items,speaking,writing,activity,lessons:maxima(a.lessons,b.lessons),
+  return {...a,...(!a.checkpoint&&b.checkpoint?{checkpoint:b.checkpoint}:{}),...(!a.path&&b.path?{path:b.path}:{}),...(!a.guide&&b.guide?{guide:b.guide}:{}),counts,items,speaking,writing,activity,lessons:maxima(a.lessons,b.lessons),
     recent:[...b.recent.filter(id=>!a.recent.includes(id)),...a.recent].slice(-8)};
 }
 

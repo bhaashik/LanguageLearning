@@ -54,6 +54,7 @@ export function pathScreen({steps,lessons,index,progress,due,card,clips,esc,ml,p
   return `<div class="page-heading"><div><p class="eyebrow">GUIDED COURSE · ${review?'REVIEW':'LESSON '+(unit+1)+' OF '+lessons.length}</p>
     <h1>${esc(lesson.title)}</h1><a href="#learn">Pause and explore</a></div></div>
     <section class="panel guide">
+    ${review?'':checkpointPanel(lessons,progress,esc)}
     <label>Go to lesson <select id="path-lesson">${lessons.map((l,i)=>
       `<option value="${i}" ${unit===i?'selected':''}>${i+1} · ${esc(l.title)}</option>`).join('')}</select></label>
     <p>Card ${offset+1} of ${lesson.items.length} · ${covered} practised</p>
@@ -71,7 +72,8 @@ export function pathScreen({steps,lessons,index,progress,due,card,clips,esc,ml,p
     ${button('mode',state?.manual?'Turn on automatic reviews':'Switch to manual reviews')}</details>
     <p>Rating saves your recall and advances automatically. Missed cards are due now. Successful reviews spread out over 1, 3, 7, 14 and 30 days.</p>
     <div class="button-row">${!review&&index?button('back','Back'):''}${!review&&index+1<steps.length?button('skip','Skip without rating'):''}
-    <a href="#lesson/${esc(lesson.id)}">Take lesson quiz</a></div>
+    <button class="text-button" data-checkpoint="${esc(lesson.id)}">Quiz this lesson</button>
+    <a href="#lesson/${esc(lesson.id)}">Explore lesson</a></div>
     </section>`;
 }
 
@@ -94,4 +96,18 @@ export function nextPath(steps,index,progress,now=Date.now()){
     if(oldest)return {...bookmark(oldest,false,next),count:0};
   }
   return {...bookmark(next),count:rated};
+}
+
+export function checkpointPanel(lessons,progress,esc){
+  const lesson=lessons.find(l=>l.id===progress.checkpoint);
+  if(!lesson)return '';
+  const best=progress.lessons[lesson.id];
+  const covered=lesson.items.filter(i=>progress.items[i.id]).length;
+  const status=best===undefined?'Quiz available':(best>=.8?'Passed':'Try again')+' · Best '+Math.floor(best*100)+'%';
+  return `<aside class="checkpoint" aria-label="Lesson checkpoint">
+    <strong>Checkpoint · ${esc(lesson.title)}</strong>
+    <p>${covered} of ${lesson.items.length} practised · ${status}</p>
+    <p>Score 80% to complete the lesson. You can also keep going and take the quiz later.</p>
+    <div class="button-row"><button class="button secondary" data-checkpoint="${esc(lesson.id)}">${best===undefined?'Take':'Retake'} quiz · ${Math.min(8,lesson.items.length)} questions</button>
+    <button class="text-button" data-path="dismiss">Dismiss</button></div></aside>`;
 }

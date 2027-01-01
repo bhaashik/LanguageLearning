@@ -32,3 +32,18 @@ test('automatic reviews space misses, avoid upcoming cards and always resume',()
   assert.equal(nextPath(steps,0,p,20).id,'d');
   assert.equal(nextPath(steps,4,{...p,path:{}},20),null);
 });
+
+import {checkpointPanel} from '../guided.js';
+import {finishLesson} from '../learning.js';
+test('checkpoint stays separate from recall and retains best quiz score across rollback',()=>{
+  const id='ml-set-extra',lesson={id,title:'Extra',items:[{id:'old'}]};
+  const original={...emptyProgress(),checkpoint:id};
+  const restored=validateProgress(original,new Set(['old']),new Set());
+  assert.equal(checkpointPanel([],restored,String),'');
+  assert.match(checkpointPanel([lesson],restored,String),/Quiz available/);
+  const passed=finishLesson(restored,id,4,5);
+  const merged=mergeProgress(emptyProgress(),finishLesson(passed,id,1,5));
+  assert.match(checkpointPanel([lesson],merged,String),/Passed · Best 80%/);
+  assert.deepEqual(merged.items,{});
+  assert.equal(validateProgress({...original,checkpoint:'fr-set-extra'},new Set(),new Set()).checkpoint,undefined);
+});
